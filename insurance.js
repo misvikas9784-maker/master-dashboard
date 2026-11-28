@@ -9,6 +9,7 @@ appInit.push(() => insInit())
 sectionReset.push(() => insModalClose())
 
 const insStepLabel = {
+  0: 'Next Follow-up (apna)',
   60: '60 din pehle · Follow-up 1',
   30: '30 din pehle · Follow-up 2',
   4: '4 din pehle · Final Follow-up'
@@ -27,7 +28,12 @@ function insAddDays(d, n) {
 function insDiff(d) {
   return Math.round((new Date(d + 'T00:00:00') - new Date(insToday() + 'T00:00:00')) / 86400000)
 }
-function insFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN') : '-' }
+function insFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN'): '-' }
+function insTime(t) {
+  if (!t) return ''
+  const [h, m] = t.split(':').map(Number)
+  return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM')
+}
 function insMobile(v) { return String(v || '').replace(/\D/g, '').slice(-10) }
 function insVal(id) { return document.getElementById(id).value.trim() }
 function insMoney(n) { return n ? '₹' + Number(n).toLocaleString('en-IN') : '-' }
@@ -46,7 +52,7 @@ async function insInit() {
   const [c, l, f] = await Promise.all([
     db.from('ins_customers').select('*').order('created_at', { ascending: false }),
     db.from('ins_leads').select('*, customer:ins_customers(*)').order('created_at', { ascending: false }),
-    db.from('ins_followups').select('*').eq('status', 'pending').order('due_date')
+    db.from('ins_followups').select('*').eq('status', 'pending').order('due_date').order('due_time', { nullsFirst: false })
   ])
   const err = c.error || l.error || f.error
   if (err) {
