@@ -110,8 +110,8 @@ function insRenderFollow() {
       const c = l.customer || {}
       const n = insDiff(f.due_date)
       const badge = n < 0 ? `<span class="ins-badge overdue">${-n} din late</span>`
-        : n === 0 ? '<span class="ins-badge today">Aaj</span>'
-        : `<span class="ins-badge up">${n} din baad</span>`
+        : n === 0 ? '<span class="ins-badge today">Today</span>'
+        : `<span class="ins-badge up">${n} Days Later</span>`
       return `<tr>
         <td>${esc(c.name)}<br><small class="ins-sub">${esc(c.mobile)}</small></td>
         <td>${esc(l.vehicle_no || '-')}<br><small class="ins-sub">${esc(l.vehicle_model || '')}</small></td>
