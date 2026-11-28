@@ -384,8 +384,8 @@ function insLost(id) {
       <div><label>Note</label><input id="im-lnote" placeholder="optional"></div>
       <div><label>Next policy expiry pata hai?</label>
         <select id="im-known" onchange="insLostToggle()">
-          <option value="yes">Haan, pata hai</option>
-          <option value="no">Nahi pata</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
         </select></div>
     </div>
     <div id="im-yes" class="ins-grid2">
