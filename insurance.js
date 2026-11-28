@@ -301,7 +301,7 @@ function insNextFu(leadId) {
       <div><label>Date *</label><input id="im-ndate" type="date" value="${insAddDays(insToday(), 1)}"></div>
       <div><label>Time *</label><input id="im-ntime" type="time" value="10:00"></div>
     </div>
-    <label>Note (kis baare me baat karni hai)</label>
+    <label>Remark</label>
     <input id="im-nnote" placeholder="optional">
     <button class="btn" onclick="insNextFuSave('${leadId}')">Save Follow-up</button>
     <button class="btn light" onclick="insModalClose()">Cancel</button>`)
