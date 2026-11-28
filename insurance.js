@@ -10,9 +10,9 @@ sectionReset.push(() => insModalClose())
 
 const insStepLabel = {
   0: 'Next Follow-up (Manual)',
-  60: '60 din pehle · Follow-up 1',
-  30: '30 din pehle · Follow-up 2',
-  4: '4 din pehle · Final Follow-up'
+  60: '60 days · Follow-up 1',
+  30: '30 days · Follow-up 2',
+  4: '4 days · Final Follow-up'
 }
 const insLostReasons = [
   'Price zyada laga', 'Dusri company se le li', 'Gaadi bech di',
