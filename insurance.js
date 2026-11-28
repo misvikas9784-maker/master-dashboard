@@ -347,7 +347,7 @@ function insWon(id) {
       <div><label>Insurance Company Name *</label><input id="im-ins"></div>
       <div><label>Premium (₹)</label><input id="im-prem" type="number"></div>
       <div><label>Policy Start Date</label><input id="im-start" type="date" value="${insToday()}"></div>
-      <div><label>Naya Policy Expiry Date *</label><input id="im-exp" type="date" value="${insAddDays(l.policy_expiry || insToday(), 365)}"></div>
+      <div><label>New Policy Expiry Date *</label><input id="im-exp" type="date" value="${insAddDays(l.policy_expiry || insToday(), 365)}"></div>
     </div>
     <button class="btn" onclick="insWonSave('${id}')">Save Won</button>
     <button class="btn light" onclick="insModalClose()">Cancel</button>`)
