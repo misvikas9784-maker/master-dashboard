@@ -1,0 +1,38 @@
+/* Payment Tracker design */
+.pay-stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px;
+}
+.pay-stat {
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 4px solid #e0b341; border-radius: 16px; padding: 18px 20px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.pay-stat span { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
+.pay-stat b { font-size: 26px; font-weight: 800; color: #fff; }
+.pay-stat small { color: var(--muted); font-size: 12px; }
+.pay-stat.ok { border-left-color: var(--green-light); }
+.pay-stat.bad { border-left-color: var(--danger); }
+
+.pay-form { margin-bottom: 22px; border-top: 5px solid var(--green-light); }
+.pay-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; margin-bottom: 8px;
+}
+
+.pay-filters {
+  display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: center; padding: 16px;
+}
+.pay-filters input, .pay-filters select { margin: 0; }
+
+.pay-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; border: 1px solid;
+}
+.pay-badge.paid { color: var(--green-light); background: var(--green-soft); border-color: var(--green-dark); }
+.pay-badge.pending { color: #e0b341; background: rgba(224,179,65,.12); border-color: #7a5f1c; }
+.pay-badge.overdue { color: var(--danger); background: rgba(248,113,113,.12); border-color: #7a2c2c; }
+
+@media (max-width: 760px) {
+  .pay-stats { grid-template-columns: 1fr; }
+  .pay-grid { grid-template-columns: 1fr; }
+  .pay-filters { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,64 @@
+/* Insurance design (classes "ins-") */
+.ins-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 22px; }
+.ins-stat {
+  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid #e0b341;
+  border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px;
+}
+.ins-stat span { color: var(--muted); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
+.ins-stat b { font-size: 28px; font-weight: 800; color: #fff; }
+.ins-stat.ok { border-left-color: var(--green-light); }
+.ins-stat.bad { border-left-color: var(--danger); }
+
+.ins-form { margin-bottom: 22px; border-top: 5px solid var(--green-light); }
+.ins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
+.ins-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
+.ins-note { color: var(--muted); font-size: 13px; margin: 4px 0 16px; }
+.ins-hint { min-height: 22px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
+.ins-new { color: #e0b341; }
+.ins-old { color: var(--green-light); }
+
+.ins-bar { display: grid; grid-template-columns: auto 1fr 170px auto; gap: 12px; align-items: center; padding: 14px 16px; }
+.ins-bar input, .ins-bar select { margin: 0; }
+.ins-tabs { display: flex; gap: 8px; }
+.ins-tab {
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+  border-radius: 10px; padding: 9px 16px; font-size: 13px; font-weight: 600;
+  font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.ins-tab:hover { color: #fff; border-color: var(--green-light); }
+.ins-tab.active { background: var(--green-soft); color: var(--green-light); border-color: var(--green-dark); }
+
+.ins-sub { color: var(--muted); font-size: 12px; font-weight: 400; }
+.ins-red { color: var(--danger); }
+.ins-amber { color: #e0b341; }
+.ins-a { text-decoration: none; display: inline-block; }
+
+.ins-badge {
+  display: inline-block; padding: 3px 11px; border-radius: 999px; border: 1px solid;
+  font-size: 12px; font-weight: 700; text-transform: capitalize;
+}
+.ins-badge.open, .ins-badge.up { color: #7cb8ff; background: rgba(124,184,255,.12); border-color: #2b4f7a; }
+.ins-badge.won { color: var(--green-light); background: var(--green-soft); border-color: var(--green-dark); }
+.ins-badge.lost, .ins-badge.overdue { color: var(--danger); background: rgba(248,113,113,.12); border-color: #7a2c2c; }
+.ins-badge.awaiting, .ins-badge.today { color: #e0b341; background: rgba(224,179,65,.12); border-color: #7a5f1c; }
+
+.ins-overlay {
+  display: none; position: fixed; inset: 0; z-index: 150; padding: 20px;
+  align-items: center; justify-content: center; background: rgba(0,0,0,.75); backdrop-filter: blur(4px);
+}
+.ins-modalCard {
+  width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+  padding: 28px; box-shadow: var(--shadow-lg);
+}
+.ins-modalCard h3 { font-size: 20px; margin-bottom: 8px; }
+.ins-histWrap { overflow-x: auto; margin-bottom: 16px; }
+
+@media (max-width: 900px) {
+  .ins-stats { grid-template-columns: repeat(2, 1fr); }
+  .ins-bar { grid-template-columns: 1fr; }
+  .ins-tabs { overflow-x: auto; }
+}
+@media (max-width: 760px) {
+  .ins-grid, .ins-grid2 { grid-template-columns: 1fr; }
+}
