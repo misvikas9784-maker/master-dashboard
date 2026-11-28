@@ -42,7 +42,7 @@ function insLeft(d) {
   const n = insDiff(d)
   if (n < 0) return `<span class="ins-red">${-n} din nikal gaye</span>`
   if (n === 0) return '<span class="ins-amber">Aaj expiry</span>'
-  return n + ' din baaki'
+  return n + ' Remaining Days'
 }
 
 // ---------- load ----------
