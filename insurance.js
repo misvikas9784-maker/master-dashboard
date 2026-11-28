@@ -448,7 +448,7 @@ function insAwait(id) {
     <h3>Expiry Update: ${esc(c.name)} · ${esc(l.vehicle_no || '')}</h3>
     <div class="ins-grid2">
       <div><label>Policy Expiry Date *</label><input id="im-aexp" type="date"></div>
-      <div><label>Current Insurer</label><input id="im-ains"></div>
+      <div><label>Current Insurance Company Name</label><input id="im-ains"></div>
     </div>
     <button class="btn" onclick="insAwaitSave('${id}')">Save & Cycle Shuru Karein</button>
     <button class="btn light" onclick="insModalClose()">Cancel</button>`)
