@@ -344,7 +344,7 @@ function insWon(id) {
     <p class="ins-note">Nayi policy ki details save karein. Agle saal ka renewal cycle apne aap ban jayega.</p>
     <div class="ins-grid2">
       <div><label>Policy Number *</label><input id="im-pno"></div>
-      <div><label>Insurer / Company *</label><input id="im-ins"></div>
+      <div><label>Insurance Company Name *</label><input id="im-ins"></div>
       <div><label>Premium (₹)</label><input id="im-prem" type="number"></div>
       <div><label>Policy Start Date</label><input id="im-start" type="date" value="${insToday()}"></div>
       <div><label>Naya Policy Expiry Date *</label><input id="im-exp" type="date" value="${insAddDays(l.policy_expiry || insToday(), 365)}"></div>
