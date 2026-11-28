@@ -9,7 +9,7 @@ appInit.push(() => insInit())
 sectionReset.push(() => insModalClose())
 
 const insStepLabel = {
-  0: 'Next Follow-up (apna)',
+  0: 'Next Follow-up (Manual)',
   60: '60 din pehle · Follow-up 1',
   30: '30 din pehle · Follow-up 2',
   4: '4 din pehle · Final Follow-up'
