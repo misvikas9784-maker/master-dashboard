@@ -38,7 +38,7 @@ function payToggle(open) {
 }
 
 function payClearForm() {
-  document.getElementById('pay-formTitle').textContent = 'Naya Payment'
+  document.getElementById('pay-formTitle').textContent = 'New Payment'
   ;['pay-party', 'pay-amount', 'pay-due', 'pay-note'].forEach(id => document.getElementById(id).value = '')
   document.getElementById('pay-status').value = 'pending'
   document.getElementById('pay-mode').value = ''
