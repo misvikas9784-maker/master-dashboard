@@ -127,7 +127,7 @@ function payRender() {
 
   const rows = payFiltered()
   const list = document.getElementById('pay-list')
-  if (!rows.length) { list.innerHTML = '<tr><td colspan="7">Koi payment nahi mila</td></tr>'; return }
+  if (!rows.length) { list.innerHTML = '<tr><td colspan="7">No Payment Details</td></tr>'; return }
   list.innerHTML = rows.map(r => {
     const od = payIsOverdue(r)
     const label = r.status === 'paid' ? 'Paid' : (od ? 'Overdue' : 'Pending')
