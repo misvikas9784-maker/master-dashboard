@@ -119,9 +119,6 @@ function insRenderFollow() {
         <td>${esc(insStepLabel[f.step] || f.step)}${f.note ? `<br><small class="ins-sub">${esc(f.note)}</small>` : ''}</td>
         <td>${insFmt(f.due_date)} ${f.due_time ? '<b>' + insTime(f.due_time) + '</b>' : ''} ${badge}</td>
         <td>
-          <a class="btn small light ins-a" href="tel:${esc(c.mobile)}">Call</a>
-          <a class="btn small light ins-a" target="_blank" href="https://wa.me/91${esc(c.mobile)}">WhatsApp</a>
-          <button class="btn small light" onclick="insFollowDone('${f.id}')">Done</button>
           <button class="btn small light" onclick="insNextFu('${l.id}')">+ Next Follow-up</button>
           <button class="btn small" onclick="insWon('${l.id}')">Won</button>
           <button class="btn small danger" onclick="insLost('${l.id}')">Lost</button>
