@@ -15,8 +15,8 @@ const insStepLabel = {
   4: '4 days · Final Follow-up'
 }
 const insLostReasons = [
-  'Price zyada laga', 'Dusri company se le li', 'Gaadi bech di',
-  'Customer reachable nahi', 'Claim se naraz', 'Khud/agent se karaya', 'Other'
+  'Price Was Too High', 'Purchased from Another Company', 'Vehicle Sold',
+'Customer Unreachable', 'Dissatisfied with Claim', 'Arranged Independently / Through an Agent', 'Other'
 ]
 
 // ---------- helpers ----------
