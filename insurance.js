@@ -28,7 +28,7 @@ function insAddDays(d, n) {
 function insDiff(d) {
   return Math.round((new Date(d + 'T00:00:00') - new Date(insToday() + 'T00:00:00')) / 86400000)
 }
-function insFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN'): '-' }
+function insFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN') : '-' }
 function insTime(t) {
   if (!t) return ''
   const [h, m] = t.split(':').map(Number)
@@ -36,7 +36,6 @@ function insTime(t) {
 }
 function insMobile(v) { return String(v || '').replace(/\D/g, '').slice(-10) }
 function insVal(id) { return document.getElementById(id).value.trim() }
-function insMoney(n) { return n ? '₹' + Number(n).toLocaleString('en-IN') : '-' }
 
 function insLeft(d) {
   if (!d) return '-'
@@ -52,7 +51,8 @@ async function insInit() {
   const [c, l, f] = await Promise.all([
     db.from('ins_customers').select('*').order('created_at', { ascending: false }),
     db.from('ins_leads').select('*, customer:ins_customers(*)').order('created_at', { ascending: false }),
-    db.from('ins_followups').select('*').eq('status', 'pending').order('due_date').order('due_time', { nullsFirst: false })
+    db.from('ins_followups').select('*').eq('status', 'pending')
+      .order('due_date').order('due_time', { nullsFirst: false })
   ])
   const err = c.error || l.error || f.error
   if (err) {
@@ -85,7 +85,7 @@ function insRenderStats() {
   const due = insDueRows().filter(x => insDiff(x.f.due_date) <= 0).length
   const cnt = s => insLeads.filter(l => l.status === s).length
   document.getElementById('ins-stats').innerHTML = `
-    <div class="ins-stat bad"><span>Today Follow-up</span><b>${due}</b></div>
+    <div class="ins-stat bad"><span>Aaj / Overdue Follow-up</span><b>${due}</b></div>
     <div class="ins-stat"><span>Open Leads</span><b>${cnt('open')}</b></div>
     <div class="ins-stat ok"><span>Won</span><b>${cnt('won')}</b></div>
     <div class="ins-stat bad"><span>Lost</span><b>${cnt('lost')}</b></div>
@@ -116,12 +116,13 @@ function insRenderFollow() {
         <td>${esc(c.name)}<br><small class="ins-sub">${esc(c.mobile)}</small></td>
         <td>${esc(l.vehicle_no || '-')}<br><small class="ins-sub">${esc(l.vehicle_model || '')}</small></td>
         <td>${insFmt(l.policy_expiry)}<br><small class="ins-sub">${insLeft(l.policy_expiry)}</small></td>
-        <td>${esc(insStepLabel[f.step] || f.step)}</td>
-        <td>${insFmt(f.due_date)} ${badge}</td>
+        <td>${esc(insStepLabel[f.step] || f.step)}${f.note ? `<br><small class="ins-sub">${esc(f.note)}</small>` : ''}</td>
+        <td>${insFmt(f.due_date)} ${f.due_time ? '<b>' + insTime(f.due_time) + '</b>' : ''} ${badge}</td>
         <td>
           <a class="btn small light ins-a" href="tel:${esc(c.mobile)}">Call</a>
           <a class="btn small light ins-a" target="_blank" href="https://wa.me/91${esc(c.mobile)}">WhatsApp</a>
           <button class="btn small light" onclick="insFollowDone('${f.id}')">Done</button>
+          <button class="btn small light" onclick="insNextFu('${l.id}')">+ Next Follow-up</button>
           <button class="btn small" onclick="insWon('${l.id}')">Won</button>
           <button class="btn small danger" onclick="insLost('${l.id}')">Lost</button>
         </td></tr>`
@@ -143,7 +144,8 @@ function insRenderLeads() {
     <tbody>${rows.map(l => {
       const c = l.customer || {}
       let act = ''
-      if (l.status === 'open') act = `<button class="btn small" onclick="insWon('${l.id}')">Won</button>
+      if (l.status === 'open') act = `<button class="btn small light" onclick="insNextFu('${l.id}')">+ Next Follow-up</button>
+        <button class="btn small" onclick="insWon('${l.id}')">Won</button>
         <button class="btn small danger" onclick="insLost('${l.id}')">Lost</button>`
       if (l.status === 'awaiting') act = `<button class="btn small" onclick="insAwait('${l.id}')">Update Expiry</button>`
       const extra = l.status === 'lost' && l.lost_reason ? `<br><small class="ins-sub">${esc(l.lost_reason)}</small>`
@@ -243,16 +245,6 @@ async function insSaveLead() {
   insInit()
 }
 
-// ---------- follow-up done ----------
-async function insFollowDone(id) {
-  const note = prompt('Follow-up me kya baat hui? (optional)')
-  if (note === null) return
-  const { error } = await db.from('ins_followups')
-    .update({ status: 'done', note: note.trim() || null, done_at: new Date().toISOString() }).eq('id', id)
-  if (error) { show('Error: ' + error.message, true); return }
-  insInit()
-}
-
 // ---------- modal ----------
 function insModal(html) {
   document.getElementById('ins-modalBody').innerHTML = html
@@ -263,6 +255,73 @@ function insModalClose() {
   if (m) m.style.display = 'none'
 }
 function insLead(id) { return insLeads.find(l => l.id === id) }
+
+// ---------- follow-up done + next follow-up ----------
+function insFollowDone(id) {
+  const f = insFollows.find(x => x.id === id); if (!f) return
+  const l = insLead(f.lead_id) || {}
+  const c = l.customer || {}
+  insModal(`
+    <h3>Follow-up Done: ${esc(c.name)}</h3>
+    <label>Kya baat hui?</label>
+    <textarea id="im-fnote" rows="3" placeholder="optional"></textarea>
+    <label class="chk"><input type="checkbox" id="im-nextchk" checked onchange="document.getElementById('im-nextbox').style.display=this.checked?'':'none'"> Agla follow-up set karein</label>
+    <div id="im-nextbox" class="ins-grid2">
+      <div><label>Next Follow-up Date *</label><input id="im-ndate" type="date" value="${insAddDays(insToday(), 1)}"></div>
+      <div><label>Time *</label><input id="im-ntime" type="time" value="10:00"></div>
+    </div>
+    <button class="btn" onclick="insFollowDoneSave('${id}')">Save</button>
+    <button class="btn light" onclick="insModalClose()">Cancel</button>`)
+}
+
+async function insFollowDoneSave(id) {
+  const f = insFollows.find(x => x.id === id)
+  const wantNext = document.getElementById('im-nextchk').checked
+  const nd = document.getElementById('im-ndate').value
+  const nt = document.getElementById('im-ntime').value
+  if (wantNext && (!nd || !nt)) { showPopup('Adhura form', 'Next follow-up ki date aur time dono likhein', true); return }
+  const { error } = await db.from('ins_followups').update({
+    status: 'done', note: insVal('im-fnote') || null, done_at: new Date().toISOString()
+  }).eq('id', id)
+  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  if (wantNext) {
+    const { error: e2 } = await db.from('ins_followups').insert([{
+      lead_id: f.lead_id, step: 0, due_date: nd, due_time: nt
+    }])
+    if (e2) { showPopup('Next follow-up nahi bana', e2.message, true); return }
+  }
+  insModalClose()
+  showPopup('Follow-up save ho gaya', wantNext ? 'Agla follow-up: ' + insFmt(nd) + ' ' + insTime(nt) : '', false)
+  insInit()
+}
+
+function insNextFu(leadId) {
+  const l = insLead(leadId); if (!l) return
+  const c = l.customer || {}
+  insModal(`
+    <h3>Next Follow-up: ${esc(c.name)} · ${esc(l.vehicle_no || '')}</h3>
+    <div class="ins-grid2">
+      <div><label>Date *</label><input id="im-ndate" type="date" value="${insAddDays(insToday(), 1)}"></div>
+      <div><label>Time *</label><input id="im-ntime" type="time" value="10:00"></div>
+    </div>
+    <label>Note (kis baare me baat karni hai)</label>
+    <input id="im-nnote" placeholder="optional">
+    <button class="btn" onclick="insNextFuSave('${leadId}')">Save Follow-up</button>
+    <button class="btn light" onclick="insModalClose()">Cancel</button>`)
+}
+
+async function insNextFuSave(leadId) {
+  const nd = document.getElementById('im-ndate').value
+  const nt = document.getElementById('im-ntime').value
+  if (!nd || !nt) { showPopup('Adhura form', 'Date aur time dono likhein', true); return }
+  const { error } = await db.from('ins_followups').insert([{
+    lead_id: leadId, step: 0, due_date: nd, due_time: nt, note: insVal('im-nnote') || null
+  }])
+  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  insModalClose()
+  showPopup('Follow-up set ho gaya', insFmt(nd) + ' ' + insTime(nt), false)
+  insInit()
+}
 
 // ---------- next cycle ----------
 async function insNextCycle(lead, expiry, insurer) {
