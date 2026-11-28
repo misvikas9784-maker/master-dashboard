@@ -85,7 +85,7 @@ function insRenderStats() {
   const due = insDueRows().filter(x => insDiff(x.f.due_date) <= 0).length
   const cnt = s => insLeads.filter(l => l.status === s).length
   document.getElementById('ins-stats').innerHTML = `
-    <div class="ins-stat bad"><span>Aaj / Overdue Follow-up</span><b>${due}</b></div>
+    <div class="ins-stat bad"><span>Today Follow-up</span><b>${due}</b></div>
     <div class="ins-stat"><span>Open Leads</span><b>${cnt('open')}</b></div>
     <div class="ins-stat ok"><span>Won</span><b>${cnt('won')}</b></div>
     <div class="ins-stat bad"><span>Lost</span><b>${cnt('lost')}</b></div>
