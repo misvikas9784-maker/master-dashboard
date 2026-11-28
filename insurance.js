@@ -389,7 +389,7 @@ function insLost(id) {
         </select></div>
     </div>
     <div id="im-yes" class="ins-grid2">
-      <div><label>Dusri Company *</label><input id="im-oins"></div>
+      <div><label>Insurance Company Name *</label><input id="im-oins"></div>
       <div><label>Policy Number</label><input id="im-opno"></div>
       <div><label>Policy Expiry Date *</label><input id="im-oexp" type="date" value="${insAddDays(insToday(), 365)}"></div>
     </div>
