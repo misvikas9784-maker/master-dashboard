@@ -40,8 +40,8 @@ function insVal(id) { return document.getElementById(id).value.trim() }
 function insLeft(d) {
   if (!d) return '-'
   const n = insDiff(d)
-  if (n < 0) return `<span class="ins-red">${-n} din nikal gaye</span>`
-  if (n === 0) return '<span class="ins-amber">Aaj expiry</span>'
+  if (n < 0) return `<span class="ins-red">${-n} Expired</span>`
+  if (n === 0) return '<span class="ins-amber">Today expiry</span>'
   return n + ' Remaining Days'
 }
 
