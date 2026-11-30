@@ -1,112 +1,16 @@
-/* ================= INSURANCE DESIGN (classes "ins-") ================= */
-
-/* Poori screen use karo */
-#appBox { max-width: 100%; padding: 16px 32px 60px; }
-
-/* ---------- Header banner ---------- */
-#sec-insurance .top { padding: 24px 32px; margin-bottom: 22px; }
-#sec-insurance .top h1 { font-size: 30px; }
-#sec-insurance .top > div:last-child { display: flex; gap: 10px; flex-wrap: wrap; }
-
-/* ---------- Stat cards (compact boxes) ---------- */
-.ins-stats {
-  display: grid; grid-template-columns: repeat(5, 200px);
-  gap: 14px; margin-bottom: 22px; justify-content: start;
-}
-.ins-stat {
-  padding: 16px 18px; border-radius: 16px;
-  border: 1px solid var(--border); border-left: 4px solid #e0b341;
-  background: var(--surface);
-  display: flex; flex-direction: column; gap: 4px;
-}
-.ins-stat span { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
-.ins-stat b { font-size: 28px; line-height: 1.1; font-weight: 800; color: #fff; }
-.ins-stat.ok { border-left-color: var(--green-light); }
-.ins-stat.bad { border-left-color: var(--danger); }
-
-/* ---------- New Lead form ---------- */
-.ins-form { margin-bottom: 22px; border-top: 5px solid var(--green-light); }
-.ins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
-.ins-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 16px; }
-.ins-note { color: var(--muted); font-size: 13px; margin: 4px 0 16px; }
-.ins-hint { min-height: 22px; margin-bottom: 10px; font-size: 13px; font-weight: 600; }
-.ins-new { color: #e0b341; }
-.ins-old { color: var(--green-light); }
-
-/* ---------- Toolbar ---------- */
-.ins-bar {
-  display: grid; grid-template-columns: auto 1fr 170px auto; gap: 14px;
-  align-items: center; padding: 14px 18px; border-radius: 18px;
-}
-.ins-bar input, .ins-bar select { margin: 0; }
-.ins-bar input { height: 46px; }
-.ins-tabs { display: flex; gap: 8px; }
-.ins-tab {
-  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-  border-radius: 12px; padding: 11px 18px; font-size: 13px; font-weight: 600;
-  font-family: inherit; cursor: pointer; white-space: nowrap;
-}
-.ins-tab:hover { color: #fff; border-color: var(--green-light); }
-.ins-tab.active {
-  background: linear-gradient(180deg, var(--green-light), var(--green));
-  color: #0a0f05; border-color: var(--green-dark);
-}
-
-/* ---------- Table (full width) ---------- */
-#ins-body { padding: 8px 14px 14px; overflow-x: auto; }
-#ins-body table { width: 100%; min-width: 1000px; }
-#ins-body th { position: sticky; top: 0; z-index: 2; padding: 16px 18px; background: #1a1d1a; }
-#ins-body td { padding: 18px; vertical-align: middle; font-size: 14px; }
-#ins-body td:first-child { font-size: 15px; }
-#ins-body tbody tr:nth-child(even) { background: #0d0f0d; }
-#ins-body tbody tr:hover { background: rgba(156,204,90,.09); }
-#ins-body td:last-child { white-space: normal; min-width: 280px; }
-#ins-body td:last-child .btn { margin: 3px 4px 3px 0; }
-#ins-body .empty { margin: 10px; padding: 60px 20px; }
-
-.ins-sub { display: inline-block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
-.ins-red { color: var(--danger); }
-.ins-amber { color: #e0b341; }
-.ins-a { text-decoration: none; display: inline-block; }
-
-/* ---------- Badges ---------- */
-.ins-badge {
-  display: inline-block; padding: 4px 12px; margin-left: 4px; border-radius: 999px; border: 1px solid;
-  font-size: 12px; font-weight: 700; text-transform: capitalize;
-}
-.ins-badge.open, .ins-badge.up { color: #7cb8ff; background: rgba(124,184,255,.12); border-color: #2b4f7a; }
-.ins-badge.won { color: var(--green-light); background: var(--green-soft); border-color: var(--green-dark); }
-.ins-badge.lost, .ins-badge.overdue { color: var(--danger); background: rgba(248,113,113,.12); border-color: #7a2c2c; }
-.ins-badge.awaiting, .ins-badge.today { color: #e0b341; background: rgba(224,179,65,.12); border-color: #7a5f1c; }
-
-/* ---------- Modal ---------- */
-.ins-overlay {
-  display: none; position: fixed; inset: 0; z-index: 150; padding: 20px;
-  align-items: center; justify-content: center; background: rgba(0,0,0,.75); backdrop-filter: blur(4px);
-}
-.ins-modalCard {
-  width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto;
-  background: var(--surface); border: 1px solid var(--border); border-top: 5px solid var(--green-light);
-  border-radius: 22px; padding: 28px; box-shadow: var(--shadow-lg);
-}
-.ins-modalCard h3 { font-size: 20px; margin-bottom: 8px; }
-.ins-histWrap { overflow-x: auto; margin-bottom: 16px; }
-
-/* ---------- Excel import ---------- */
-.ins-impPrev { margin: 14px 0; font-size: 14px; }
-.ins-impPrev p { margin: 0 0 6px; }
-#im-file { padding: 10px; }
-
-/* ---------- Responsive ---------- */
-@media (max-width: 1100px) {
-  .ins-stats { grid-template-columns: repeat(3, 200px); }
-}
-@media (max-width: 900px) {
-  .ins-bar { grid-template-columns: 1fr; }
-  .ins-tabs { overflow-x: auto; }
-}
-@media (max-width: 760px) {
-  #appBox { padding: 12px 12px 40px; }
-  .ins-stats { grid-template-columns: repeat(2, 1fr); }
-  .ins-grid, .ins-grid2 { grid-template-columns: 1fr; }
-}
+.ins-stat, .ins-stat.ok, .ins-stat.bad { background: #fff; }
+.ins-stat b { color: #0f172a; }
+.ins-tab { background: #f1f5fb; color: #475569; }
+.ins-tab:hover { color: #1d4ed8; border-color: #3b82f6; }
+.ins-tab.active { background: linear-gradient(180deg, #3b82f6, #2563eb); color: #fff; border-color: #1d4ed8; }
+#ins-body th { background: #eff6ff; }
+#ins-body tbody tr:nth-child(even) { background: #f8fafc; }
+#ins-body tbody tr:hover { background: #eff6ff; }
+.ins-old { color: #16a34a; }
+.ins-new, .ins-amber { color: #d97706; }
+.ins-badge.open, .ins-badge.up { color: #1d4ed8; background: #dbeafe; border-color: #93c5fd; }
+.ins-badge.won { color: #15803d; background: #dcfce7; border-color: #86efac; }
+.ins-badge.lost, .ins-badge.overdue { color: #b91c1c; background: #fee2e2; border-color: #fca5a5; }
+.ins-badge.awaiting, .ins-badge.today { color: #b45309; background: #fef3c7; border-color: #fcd34d; }
+.ins-overlay { background: rgba(15,23,42,.55); }
+.ins-modalCard { background: #fff; border-top-color: #3b82f6; }
