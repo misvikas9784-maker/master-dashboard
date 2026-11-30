@@ -6,6 +6,7 @@
   <title>VNS Project</title>
   <link rel="stylesheet" href="style.css?v=9">
   <link rel="stylesheet" href="insurance.css?v=2">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="payment.css?v=1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -126,6 +127,7 @@
           <small>Lead, follow-up aur renewal cycle</small>
         </div>
         <div>
+          <button class="btn light" onclick="insImportOpen()">📥 Import Excel</button>
           <button class="btn" onclick="insToggleForm()">+ New Lead</button>
         </div>
       </div>
@@ -276,6 +278,7 @@
   <script src="forms.js?v=1"></script>
   <script src="users.js?v=1"></script>
   <script src="insurance.js?v=2"></script>
+  <script src="insurance-import.js?v=1"></script>
   <script src="payment.js?v=1"></script>
   <script>checkSession()</script>
 </body>
