@@ -151,7 +151,7 @@ function payRender() {
 
 function payDownload() {
   const rows = payFiltered()
-  if (!rows.length) { show('Download ke liye koi record nahi', true); return }
+  if (!rows.length) { show('Not Download', true); return }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'
   const lines = [['Party', 'Amount', 'Due Date', 'Status', 'Mode', 'Paid On', 'Note'].map(q).join(',')]
   rows.forEach(r => lines.push([
