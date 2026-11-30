@@ -180,7 +180,7 @@ async function submitForm() {
     .insert([{ form_id: currentFormId, data: answers }])
   if (error) { showPopup('Submit nahi hua', error.message, true); return }
   closeFill()
-  showPopup('Form submit ho gaya!', 'Aapka response save ho gaya hai.', false)
+  showPopup('Form submit ho gaya!', 'Your response has been saved.', false)
 }
 
 // ----- Responses -----
