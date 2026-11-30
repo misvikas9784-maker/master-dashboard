@@ -62,3 +62,6 @@
 @media (max-width: 760px) {
   .ins-grid, .ins-grid2 { grid-template-columns: 1fr; }
 }
+.ins-impPrev { margin: 14px 0; font-size: 14px; }
+.ins-impPrev p { margin: 0 0 6px; }
+#im-file { padding: 10px; }
