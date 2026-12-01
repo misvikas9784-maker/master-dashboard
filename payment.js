@@ -12,8 +12,8 @@ function payToday() { return new Date().toLocaleDateString('en-CA') }
 function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
 
 const payKinds = {
-  receipt: { label: 'Receipt', prefix: 'RCT-' },
-  insurance_receipt: { label: 'Insurance Receipt', prefix: 'INS-' },
+  Customer_Payment: { label: 'Receipt', prefix: 'CUS-' },
+  insurance_Payment: { label: 'Insurance Receipt', prefix: 'INS-' },
   tds: { label: 'TDS' },
   tcs: { label: 'TCS' },
   credit_note: { label: 'Credit Note' }
