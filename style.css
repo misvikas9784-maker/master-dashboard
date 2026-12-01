@@ -321,7 +321,11 @@ input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); }
   h1 { font-size: 26px; }
   th, td { padding: 12px 10px; }
   td:last-child { white-space: normal; }
-  td .btn { margin-bottom: 4px; }
+ td .btn { margin-bottom: 4px; }
   .card { padding: 18px; }
   .resp-actions, .resp-actions input { width: 100%; }
 }
+.forgot-wrap { margin-top: 14px; }
+.forgot { color: #60a5fa; font-size: 13px; font-weight: 600; text-decoration: none; }
+.forgot:hover { text-decoration: underline; }
+#resetBox .popup-card input { margin: 6px 0 12px; }
