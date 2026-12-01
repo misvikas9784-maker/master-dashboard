@@ -127,10 +127,11 @@ function payEntryOpen(id) {
     <h3>Entry: ${esc(r.party)}</h3>
     <p class="ins-note">Amount ${payMoney(r.amount)} · Balance <b>${payMoney(payBal(r))}</b></p>
     <div class="ins-grid2">
-      <div><label>Entry Type *</label>
-        <select id="pe-kind" onchange="payEntryKind()">
-          ${Object.keys(payKinds).map(k => `<option value="${k}">${payKinds[k].label}</option>`).join('')}
-        </select></div>
+            <div style="grid-column:1/-1"><label>Entry Type *</label>
+        <input type="hidden" id="pe-kind" value="receipt">
+        <div class="pay-chips">
+          ${Object.keys(payKinds).map(k => `<button type="button" class="pay-chip ${k === 'receipt' ? 'active' : ''}" data-k="${k}" onclick="paySetKind('${k}')">${payKinds[k].label}</button>`).join('')}
+        </div></div>
       <div><label>Amount (₹) *</label><input id="pe-amt" type="number" placeholder="0" value="${payBal(r) || ''}"></div>
       <div><label>Date</label><input id="pe-date" type="date" value="${payToday()}"></div>
       <div id="pe-rnoBox"><label>Receipt Number</label><input id="pe-rno"></div>
