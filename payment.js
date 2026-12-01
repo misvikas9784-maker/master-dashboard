@@ -18,12 +18,12 @@ const payKinds = {
   tcs: { label: 'TCS' },
   credit_note: { label: 'Credit Note' }
 }
-const payIsReceipt = k => k === 'receipt' || k === 'insurance_receipt'
+const payIsReceipt = k => k === 'receipt' || k === 'insurance_Payment'
 
 // ---------- calculations ----------
 const payEnt = id => payEntries.filter(e => e.payment_id === id)
 const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
-const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
+const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_Payment'])
 const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
 const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
 
