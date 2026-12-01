@@ -45,10 +45,12 @@ function payImportOpen() {
 }
 
 function payImportTemplate() {
-  const ws = XLSX.utils.aoa_to_sheet([
-    ['Party', 'Amount', 'Due Date', 'Invoice No', 'Status', 'Mode', 'Note'],
-    ['Ramesh Traders', 15000, '25/12/2026', 'INV-1001', 'Pending', 'UPI', 'Dec billing']
-  ])
+  const payImpAlias = {
+  party: ['party', 'partyname', 'customer', 'customername', 'name', 'client'],
+  amount: ['amount', 'billamount', 'total', 'totalamount', 'invoiceamount', 'balance'],
+  due_date: ['duedate', 'due', 'paymentdue'],
+  invoice_no: ['invoiceno', 'invoicenumber', 'invoice', 'billno', 'billnumber'],
+  ...
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Billing')
   XLSX.writeFile(wb, 'billing-import-template.xlsx')
