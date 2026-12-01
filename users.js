@@ -38,7 +38,7 @@ async function createUser() {
   }
   const btn = document.getElementById('uBtn')
   btn.disabled = true; btn.textContent = 'Creating...'
-  const { data, error } = await db.functions.invoke('create-user', {
+   const { data, error } = await db.functions.invoke('quick-service', {
     body: { email, password, full_name, role }
   })
   btn.disabled = false; btn.textContent = 'Create User'
