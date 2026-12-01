@@ -29,8 +29,19 @@
       </div>
 
       <button class="btn login-btn" id="loginBtn" onclick="doLogin()">Login</button>
+      <div class="forgot-wrap"><a href="#" class="forgot" onclick="forgotPassword(); return false">Password bhool gaye?</a></div>
       <div id="loginMsg"></div>
       <p class="login-foot">Made by Vikas Rawat</p>
+    </div>
+  </div>
+    <div id="resetBox" class="popup-overlay">
+    <div class="popup-card">
+      <h3>Naya Password Set Karein</h3>
+      <p>Kam se kam 6 character</p>
+      <input id="newPass" type="password" placeholder="Naya password">
+      <input id="newPass2" type="password" placeholder="Password dobara likhein">
+      <button class="btn" onclick="saveNewPassword()">Password Save Karein</button>
+      <div id="resetMsg" style="margin-top:10px;font-size:13px;color:#f87171"></div>
     </div>
   </div>
 
