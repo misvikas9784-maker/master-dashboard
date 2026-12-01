@@ -134,7 +134,7 @@ function payRender() {
     const cls = r.status === 'paid' ? 'paid' : (od ? 'overdue' : 'pending')
     return `
     <tr>
-      <td>${esc(r.party)}</td>
+      <td>${esc(r.party)}${r.invoice_no ? `<br><small class="ins-sub">${esc(r.invoice_no)}</small>` : ''}</td>
       <td>${payMoney(r.amount)}</td>
       <td>${r.due_date ? new Date(r.due_date).toLocaleDateString('en-IN') : '-'}</td>
       <td><span class="pay-badge ${cls}">${label}</span></td>
