@@ -99,3 +99,34 @@ async function checkSession() {
   const { data } = await db.auth.getSession()
   if (data.session) showApp()
 }
+// ---------- Forgot / Reset Password ----------
+async function forgotPassword() {
+  const email = document.getElementById('loginEmail').value.trim()
+  const msg = document.getElementById('loginMsg')
+  if (!email) { msg.style.color = '#f87171'; msg.textContent = 'Pehle upar apna email likhein, phir "Password bhool gaye?" dabayein'; return }
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+  if (error) { msg.style.color = '#f87171'; msg.textContent = 'Error: ' + error.message; return }
+  msg.style.color = '#4ade80'
+  msg.textContent = 'Reset link aapke email par bhej diya. Inbox/Spam check karein.'
+}
+
+// Mail ke link se aane par naya password maangna
+db.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    document.getElementById('loginBox').style.display = 'none'
+    document.getElementById('resetBox').style.display = 'flex'
+  }
+})
+
+async function saveNewPassword() {
+  const p1 = document.getElementById('newPass').value
+  const p2 = document.getElementById('newPass2').value
+  const msg = document.getElementById('resetMsg')
+  if (p1.length < 6) { msg.textContent = 'Password kam se kam 6 character ka ho'; return }
+  if (p1 !== p2) { msg.textContent = 'Dono password same nahi hain'; return }
+  const { error } = await db.auth.updateUser({ password: p1 })
+  if (error) { msg.textContent = 'Error: ' + error.message; return }
+  document.getElementById('resetBox').style.display = 'none'
+  showPopup('Password badal gaya', 'Ab naye password se login rahenge.', false)
+  showApp()
+}
