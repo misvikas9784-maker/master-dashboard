@@ -183,8 +183,8 @@
           <small>Payments ka record</small>
         </div>
         <div>
-          <button class="btn" onclick="payToggle()">+ Add Payment</button>
-        </div>
+              <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
+          <button class="btn" onclick="payToggle()">+ Add Payment</button>        </div>
       </div>
 
       <div class="pay-stats" id="pay-stats"></div>
@@ -215,6 +215,9 @@
         </div>
         <button class="btn" onclick="paySave()">Save</button>
         <button class="btn light" onclick="payToggle(false)">Close</button>
+      </div>
+      <div id="pay-modal" class="ins-overlay" onclick="if(event.target===this) payModalClose()">
+      <div class="ins-modalCard" id="pay-modalBody"></div>
       </div>
 
       <div class="card pay-filters">
@@ -280,6 +283,7 @@
   <script src="insurance.js?v=2"></script>
   <script src="insurance-import.js?v=1"></script>
   <script src="payment.js?v=1"></script>
+  <script src="payment-import.js?v=1"></script>
   <script>checkSession()</script>
 </body>
 </html>
