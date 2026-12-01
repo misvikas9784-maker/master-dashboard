@@ -140,7 +140,7 @@ function payRender() {
       <td><span class="pay-badge ${cls}">${label}</span></td>
       <td>${esc(r.mode || '-')}</td>
       <td>${esc(r.note || '-')}</td>
-            <td>
+                  <td>
         ${myRole === 'admin' ? `
           ${r.status !== 'paid' ? `<button class="btn small" onclick="payMarkPaid('${r.id}')">Mark Paid</button>` : ''}
           <button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
