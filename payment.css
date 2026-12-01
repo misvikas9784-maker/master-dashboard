@@ -24,3 +24,6 @@
 @media (max-width: 760px) {
   .pay-stats, .pay-grid, .pay-filters { grid-template-columns: 1fr; }
 }
+.pay-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.pay-badge.partial { color: #60a5fa; background: rgba(59,130,246,.14); border-color: #1d4ed8; }
+.pay-total td { font-weight: 800; background: var(--surface-2) !important; border-top: 2px solid var(--border); }
