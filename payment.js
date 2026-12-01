@@ -109,7 +109,7 @@ async function paySave() {
   const wasEdit = !!payEditId
   payEditId = null
   payToggle(false)
-  showPopup(wasEdit ? 'Payment update ho gaya' : 'Payment save ho gaya', party + ' · ' + payMoney(amount), false)
+  showPopup(wasEdit ? 'Payment updated' : 'Payment saved', party + ' · ' + payMoney(amount), false)
   payInit()
 }
 
