@@ -9,6 +9,9 @@ async function checkRole() {
   const { data } = await db.from('app_users').select('role').eq('id', user.id).maybeSingle()
   myRole = data ? data.role : 'user'
   document.getElementById('tabUsers').style.display = myRole === 'admin' ? '' : 'none'
+
+  // Role aane ke baad admin-only buttons dobara draw karo
+  if (typeof payRender === 'function') payRender()
 }
 
 async function loadUsers() {
