@@ -1,34 +1,66 @@
-// ================= PAYMENT TRACKER =================
-// Naam "pay" se, HTML id "pay-" se, table "pay_" se.
-
+// ================= PAYMENT TRACKER (receipts / TDS / TCS / credit note) =================
 let payRows = []
+let payEntries = []
 let payEditId = null
 
 appInit.push(() => payInit())
-sectionReset.push(() => payToggle(false))
+sectionReset.push(() => { payToggle(false); payModalClose() })
 
+const payNum = n => Number(n || 0)
+function payMoney(n) { return '₹' + payNum(n).toLocaleString('en-IN') }
+function payToday() { return new Date().toLocaleDateString('en-CA') }
+function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
+
+const payKinds = {
+  receipt: { label: 'Receipt', prefix: 'RCT-' },
+  insurance_receipt: { label: 'Insurance Receipt', prefix: 'INS-' },
+  tds: { label: 'TDS' },
+  tcs: { label: 'TCS' },
+  credit_note: { label: 'Credit Note' }
+}
+const payIsReceipt = k => k === 'receipt' || k === 'insurance_receipt'
+
+// ---------- calculations ----------
+const payEnt = id => payEntries.filter(e => e.payment_id === id)
+const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
+const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
+const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
+const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
+
+function payState(r) {
+  const bal = payBal(r)
+  if (bal <= 0) return 'paid'
+  if (r.due_date && r.due_date < payToday()) return 'overdue'
+  return (payRecv(r) + payAdj(r)) > 0 ? 'partial' : 'pending'
+}
+const payLabel = { paid: 'Paid', partial: 'Partial', pending: 'Pending', overdue: 'Overdue' }
+
+function payNextNo(kind) {
+  const p = payKinds[kind].prefix
+  let max = 0
+  payEntries.forEach(e => {
+    if (e.receipt_no && e.receipt_no.startsWith(p)) max = Math.max(max, parseInt(e.receipt_no.slice(p.length), 10) || 0)
+  })
+  return p + String(max + 1).padStart(4, '0')
+}
+
+// ---------- load ----------
 async function payInit() {
-  const { data, error } = await db.from('pay_payments')
-    .select('*').order('created_at', { ascending: false })
-  if (error) {
+  const [p, e] = await Promise.all([
+    db.from('pay_payments').select('*').order('created_at', { ascending: false }),
+    db.from('pay_entries').select('*').order('created_at')
+  ])
+  const err = p.error || e.error
+  if (err) {
     document.getElementById('pay-list').innerHTML =
-      '<tr><td colspan="7">Error: ' + esc(error.message) + '</td></tr>'
+      '<tr><td colspan="10">Error: ' + esc(err.message) + '<br>Pehle pay_entries ka SQL chalayein.</td></tr>'
     return
   }
-  payRows = data
+  payRows = p.data; payEntries = e.data
   payRender()
 }
 
-function payIsOverdue(r) {
-  if (r.status === 'paid' || !r.due_date) return false
-  const today = new Date().toISOString().slice(0, 10)
-  return r.due_date < today
-}
-
-function payMoney(n) {
-  return '₹' + Number(n || 0).toLocaleString('en-IN')
-}
-
+// ---------- add / edit payment (bill) ----------
 function payToggle(open) {
   const box = document.getElementById('pay-formBox')
   const want = open === undefined ? box.style.display !== 'block' : open
@@ -38,21 +70,19 @@ function payToggle(open) {
 }
 
 function payClearForm() {
-  document.getElementById('pay-formTitle').textContent = 'New Payment'
-  ;['pay-party', 'pay-amount', 'pay-due', 'pay-note'].forEach(id => document.getElementById(id).value = '')
-  document.getElementById('pay-status').value = 'pending'
+  document.getElementById('pay-formTitle').textContent = 'Naya Payment'
+  ;['pay-party', 'pay-amount', 'pay-due', 'pay-note', 'pay-received'].forEach(id => document.getElementById(id).value = '')
   document.getElementById('pay-mode').value = ''
 }
 
 function payEdit(id) {
-  const r = payRows.find(x => x.id === id)
-  if (!r) return
+  const r = payRows.find(x => x.id === id); if (!r) return
   payEditId = id
   document.getElementById('pay-formTitle').textContent = 'Payment Edit Karein'
   document.getElementById('pay-party').value = r.party || ''
   document.getElementById('pay-amount').value = r.amount || ''
+  document.getElementById('pay-received').value = r.received || ''
   document.getElementById('pay-due').value = r.due_date || ''
-  document.getElementById('pay-status').value = r.status || 'pending'
   document.getElementById('pay-mode').value = r.mode || ''
   document.getElementById('pay-note').value = r.note || ''
   document.getElementById('pay-formBox').style.display = 'block'
@@ -62,25 +92,20 @@ function payEdit(id) {
 async function paySave() {
   const party = document.getElementById('pay-party').value.trim()
   const amount = Number(document.getElementById('pay-amount').value)
+  const received = Number(document.getElementById('pay-received').value) || 0
   if (!party || !amount) { showPopup('Adhura form', 'Party ka naam aur amount likhein', true); return }
-
-  const status = document.getElementById('pay-status').value
+  if (received > amount) { showPopup('Galat amount', 'Received amount, total se zyada nahi ho sakta', true); return }
   const row = {
-    party,
-    amount,
+    party, amount, received,
     due_date: document.getElementById('pay-due').value || null,
-    status,
+    status: received >= amount ? 'paid' : 'pending',
     mode: document.getElementById('pay-mode').value || null,
     note: document.getElementById('pay-note').value.trim() || null,
-    paid_on: status === 'paid' ? new Date().toISOString().slice(0, 10) : null
+    paid_on: received >= amount ? payToday() : null
   }
-
-  const q = payEditId
-    ? db.from('pay_payments').update(row).eq('id', payEditId)
-    : db.from('pay_payments').insert([row])
+  const q = payEditId ? db.from('pay_payments').update(row).eq('id', payEditId) : db.from('pay_payments').insert([row])
   const { error } = await q
   if (error) { showPopup('Save nahi hua', error.message, true); return }
-
   const wasEdit = !!payEditId
   payEditId = null
   payToggle(false)
@@ -88,76 +113,185 @@ async function paySave() {
   payInit()
 }
 
-async function payMarkPaid(id) {
-  const { error } = await db.from('pay_payments')
-    .update({ status: 'paid', paid_on: new Date().toISOString().slice(0, 10) }).eq('id', id)
-  if (error) { show('Error: ' + error.message, true); return }
-  payInit()
-}
-
 async function payDelete(id) {
-  if (!confirm('Ye payment record delete karna hai?')) return
+  if (!confirm('Ye payment aur uski saari entries delete ho jayengi. Pakka?')) return
   const { error } = await db.from('pay_payments').delete().eq('id', id)
   if (error) { show('Error: ' + error.message, true); return }
   payInit()
 }
 
+// ---------- ledger entry ----------
+function payEntryOpen(id) {
+  const r = payRows.find(x => x.id === id); if (!r) return
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>Entry: ${esc(r.party)}</h3>
+    <p class="ins-note">Amount ${payMoney(r.amount)} · Balance <b>${payMoney(payBal(r))}</b></p>
+    <div class="ins-grid2">
+      <div><label>Entry Type *</label>
+        <select id="pe-kind" onchange="payEntryKind()">
+          ${Object.keys(payKinds).map(k => `<option value="${k}">${payKinds[k].label}</option>`).join('')}
+        </select></div>
+      <div><label>Amount (₹) *</label><input id="pe-amt" type="number" placeholder="0" value="${payBal(r) || ''}"></div>
+      <div><label>Date</label><input id="pe-date" type="date" value="${payToday()}"></div>
+      <div id="pe-rnoBox"><label>Receipt Number</label><input id="pe-rno"></div>
+      <div id="pe-modeBox"><label>Payment Mode</label>
+        <select id="pe-mode"><option value="">-- Select --</option>
+          <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option></select></div>
+      <div id="pe-remarkBox"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="optional"></div>
+    </div>
+    <button class="btn" onclick="payEntrySave('${id}')">Save Entry</button>
+    <button class="btn light" onclick="payModalClose()">Cancel</button>`
+  document.getElementById('pay-modal').style.display = 'flex'
+  payEntryKind()
+}
+
+function payEntryKind() {
+  const k = document.getElementById('pe-kind').value
+  const rc = payIsReceipt(k)
+  document.getElementById('pe-rnoBox').style.display = rc ? '' : 'none'
+  document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
+  document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
+  document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
+  if (rc) document.getElementById('pe-rno').value = payNextNo(k)
+}
+
+async function payEntrySave(id) {
+  const r = payRows.find(x => x.id === id)
+  const kind = document.getElementById('pe-kind').value
+  const amount = Number(document.getElementById('pe-amt').value)
+  const remark = document.getElementById('pe-remark').value.trim()
+  if (!amount || amount <= 0) { showPopup('Adhura form', 'Sahi amount likhein', true); return }
+  if (amount > payBal(r)) { showPopup('Galat amount', 'Amount balance (' + payMoney(payBal(r)) + ') se zyada hai', true); return }
+  if (kind === 'credit_note' && !remark) { showPopup('Adhura form', 'Credit Note me remark likhna zaroori hai', true); return }
+  const rc = payIsReceipt(kind)
+  const rno = rc ? document.getElementById('pe-rno').value.trim() : ''
+  if (rc && !rno) { showPopup('Adhura form', 'Receipt number likhein', true); return }
+
+  const { error } = await db.from('pay_entries').insert([{
+    payment_id: id, kind, amount,
+    receipt_no: rc ? rno : null,
+    mode: rc ? (document.getElementById('pe-mode').value || null) : null,
+    remark: (rc || kind === 'credit_note') ? (remark || null) : null,
+    entry_date: document.getElementById('pe-date').value || payToday()
+  }])
+  if (error) {
+    const dup = /duplicate|unique/i.test(error.message)
+    showPopup('Entry save nahi hui', dup ? 'Ye receipt number pehle se use ho chuka hai' : error.message, true); return
+  }
+  payModalClose()
+  showPopup(payKinds[kind].label + ' save ho gayi', (rno ? rno + ' · ' : '') + payMoney(amount), false)
+  payInit()
+}
+
+function payHistory(id) {
+  const r = payRows.find(x => x.id === id); if (!r) return
+  const es = payEnt(id)
+  const isAdmin = typeof myRole !== 'undefined' && myRole === 'admin'
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>${esc(r.party)} · Ledger</h3>
+    <p class="ins-note">Amount ${payMoney(r.amount)} · Received ${payMoney(payRecv(r))} · TDS/TCS/CN ${payMoney(payAdj(r))} · <b>Balance ${payMoney(payBal(r))}</b></p>
+    <div class="ins-histWrap"><table>
+      <thead><tr><th>Date</th><th>Type</th><th>Receipt No</th><th>Amount</th><th>Mode</th><th>Remark</th>${isAdmin ? '<th></th>' : ''}</tr></thead>
+      <tbody>
+        ${payNum(r.received) > 0 ? `<tr><td>-</td><td>Opening received</td><td>-</td><td>${payMoney(r.received)}</td><td>-</td><td>Bill banate waqt</td>${isAdmin ? '<td></td>' : ''}</tr>` : ''}
+        ${es.length ? es.map(e => `<tr>
+          <td>${e.entry_date ? new Date(e.entry_date + 'T00:00:00').toLocaleDateString('en-IN') : '-'}</td>
+          <td>${esc(payKinds[e.kind] ? payKinds[e.kind].label : e.kind)}</td>
+          <td>${esc(e.receipt_no || '-')}</td><td>${payMoney(e.amount)}</td>
+          <td>${esc(e.mode || '-')}</td><td>${esc(e.remark || '-')}</td>
+          ${isAdmin ? `<td><button class="btn small danger" onclick="payEntryDelete('${e.id}','${id}')">Delete</button></td>` : ''}
+        </tr>`).join('') : (payNum(r.received) > 0 ? '' : `<tr><td colspan="7">Koi entry nahi</td></tr>`)}
+      </tbody></table></div>
+    <button class="btn light" onclick="payModalClose()">Close</button>`
+  document.getElementById('pay-modal').style.display = 'flex'
+}
+
+async function payEntryDelete(eid, pid) {
+  if (!confirm('Ye entry delete karni hai? Balance dobara badh jayega.')) return
+  const { error } = await db.from('pay_entries').delete().eq('id', eid)
+  if (error) { show('Error: ' + error.message, true); return }
+  await payInit()
+  payHistory(pid)
+}
+
+// ---------- list ----------
 function payFiltered() {
   const term = document.getElementById('pay-search').value.toLowerCase().trim()
   const f = document.getElementById('pay-filter').value
   return payRows.filter(r => {
-    if (term && !((r.party || '') + ' ' + (r.note || '')).toLowerCase().includes(term)) return false
-    if (f === 'pending') return r.status !== 'paid'
-    if (f === 'paid') return r.status === 'paid'
-    if (f === 'overdue') return payIsOverdue(r)
+    const rnos = payEnt(r.id).map(e => e.receipt_no || '').join(' ')
+    if (term && !((r.party || '') + ' ' + (r.note || '') + ' ' + (r.invoice_no || '') + ' ' + rnos).toLowerCase().includes(term)) return false
+    const s = payState(r)
+    if (f === 'pending') return s !== 'paid'
+    if (f === 'paid') return s === 'paid'
+    if (f === 'partial') return s === 'partial'
+    if (f === 'overdue') return s === 'overdue'
     return true
   })
 }
 
 function payRender() {
-  // Summary cards (sab records par)
-  const pending = payRows.filter(r => r.status !== 'paid')
-  const paid = payRows.filter(r => r.status === 'paid')
-  const overdue = payRows.filter(payIsOverdue)
-  const sum = a => a.reduce((s, r) => s + Number(r.amount || 0), 0)
+  const sum = (a, fn) => a.reduce((s, r) => s + fn(r), 0)
+  const billed = sum(payRows, r => payNum(r.amount))
+  const got = sum(payRows, payRecv)
+  const adj = sum(payRows, payAdj)
+  const due = sum(payRows, payBal)
+  const od = payRows.filter(r => payState(r) === 'overdue')
+  const pct = billed ? Math.round((got + adj) / billed * 100) : 0
   document.getElementById('pay-stats').innerHTML = `
-    <div class="pay-stat"><span>Total Pending</span><b>${payMoney(sum(pending))}</b><small>${pending.length} records</small></div>
-    <div class="pay-stat ok"><span>Total Paid</span><b>${payMoney(sum(paid))}</b><small>${paid.length} records</small></div>
-    <div class="pay-stat bad"><span>Overdue</span><b>${payMoney(sum(overdue))}</b><small>${overdue.length} records</small></div>`
+    <div class="pay-stat"><span>Total Billed</span><b>${payMoney(billed)}</b><small>${payRows.length} records</small></div>
+    <div class="pay-stat ok"><span>Received</span><b>${payMoney(got)}</b><small>${pct}% settled</small></div>
+    <div class="pay-stat"><span>TDS / TCS / Credit Note</span><b>${payMoney(adj)}</b><small>adjustments</small></div>
+    <div class="pay-stat bad"><span>Balance Due</span><b>${payMoney(due)}</b><small>${payRows.filter(r => payBal(r) > 0).length} records</small></div>
+    <div class="pay-stat bad"><span>Overdue</span><b>${payMoney(sum(od, payBal))}</b><small>${od.length} records</small></div>`
 
   const rows = payFiltered()
   const list = document.getElementById('pay-list')
-  if (!rows.length) { list.innerHTML = '<tr><td colspan="7">No Payment Details</td></tr>'; return }
+  if (!rows.length) { list.innerHTML = '<tr><td colspan="10">Koi payment nahi mila</td></tr>'; return }
+
+  const isAdmin = typeof myRole !== 'undefined' && myRole === 'admin'
   list.innerHTML = rows.map(r => {
-    const od = payIsOverdue(r)
-    const label = r.status === 'paid' ? 'Paid' : (od ? 'Overdue' : 'Pending')
-    const cls = r.status === 'paid' ? 'paid' : (od ? 'overdue' : 'pending')
+    const s = payState(r)
     return `
     <tr>
       <td>${esc(r.party)}${r.invoice_no ? `<br><small class="ins-sub">${esc(r.invoice_no)}</small>` : ''}</td>
       <td>${payMoney(r.amount)}</td>
-      <td>${r.due_date ? new Date(r.due_date).toLocaleDateString('en-IN') : '-'}</td>
-      <td><span class="pay-badge ${cls}">${label}</span></td>
+      <td>${payMoney(payRecv(r))}</td>
+      <td>${payMoney(payAdj(r))}</td>
+      <td><b>${payMoney(payBal(r))}</b></td>
+      <td>${r.due_date ? new Date(r.due_date + 'T00:00:00').toLocaleDateString('en-IN') : '-'}</td>
+      <td><span class="pay-badge ${s}">${payLabel[s]}</span></td>
       <td>${esc(r.mode || '-')}</td>
       <td>${esc(r.note || '-')}</td>
-                  <td>
-        ${myRole === 'admin' ? `
-          ${r.status !== 'paid' ? `<button class="btn small" onclick="payMarkPaid('${r.id}')">Mark Paid</button>` : ''}
+      <td>
+        <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
+        ${isAdmin ? `
+          ${s !== 'paid' ? `<button class="btn small" onclick="payEntryOpen('${r.id}')">+ Entry</button>` : ''}
           <button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
-          <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>
-        ` : '<small class="ins-sub">View only</small>'}
+          <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>` : ''}
       </td>
     </tr>`
-  }).join('')
+  }).join('') + `
+    <tr class="pay-total">
+      <td>Total (${rows.length})</td>
+      <td>${payMoney(sum(rows, r => payNum(r.amount)))}</td>
+      <td>${payMoney(sum(rows, payRecv))}</td>
+      <td>${payMoney(sum(rows, payAdj))}</td>
+      <td>${payMoney(sum(rows, payBal))}</td>
+      <td colspan="5"></td>
+    </tr>`
 }
 
 function payDownload() {
   const rows = payFiltered()
-  if (!rows.length) { show('Not Download', true); return }
+  if (!rows.length) { show('Download ke liye koi record nahi', true); return }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'
-  const lines = [['Party', 'Amount', 'Due Date', 'Status', 'Mode', 'Paid On', 'Note'].map(q).join(',')]
+  const lines = [['Party', 'Invoice No', 'Amount', 'Received', 'TDS', 'TCS', 'Credit Note', 'Balance', 'Due Date', 'Status', 'Receipt Nos', 'Note'].map(q).join(',')]
   rows.forEach(r => lines.push([
-    r.party, r.amount, r.due_date || '', r.status, r.mode || '', r.paid_on || '', r.note || ''
+    r.party, r.invoice_no || '', r.amount, payRecv(r),
+    payEntSum(r.id, ['tds']), payEntSum(r.id, ['tcs']), payEntSum(r.id, ['credit_note']),
+    payBal(r), r.due_date || '', payLabel[payState(r)],
+    payEnt(r.id).map(e => e.receipt_no).filter(Boolean).join(' / '), r.note || ''
   ].map(q).join(',')))
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
   const a = document.createElement('a')
