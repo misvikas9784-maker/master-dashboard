@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VNS Project</title>
-  <link rel="stylesheet" href="style.css?v=10">
-  <link rel="stylesheet" href="insurance.css?v=3">
+  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="insurance.css?v=9">
+  <link rel="stylesheet" href="payment.css?v=5">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="payment.css?v=2">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -34,7 +34,8 @@
       <p class="login-foot">Made by Vikas Rawat</p>
     </div>
   </div>
-    <div id="resetBox" class="popup-overlay">
+
+  <div id="resetBox" class="popup-overlay">
     <div class="popup-card">
       <h3>Naya Password Set Karein</h3>
       <p>Kam se kam 6 character</p>
@@ -191,11 +192,12 @@
       <div class="top">
         <div>
           <h1>Payment Tracker</h1>
-          <small>Payments ka record</small>
+          <small>Bills, receipts, TDS / TCS aur credit note</small>
         </div>
         <div>
-              <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
-          <button class="btn" onclick="payToggle()">+ Add Payment</button>        </div>
+          <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
+          <button class="btn" onclick="payToggle()">+ Add Payment</button>
+        </div>
       </div>
 
       <div class="pay-stats" id="pay-stats"></div>
@@ -206,12 +208,7 @@
           <div><label>Party / Customer ka naam *</label><input id="pay-party" placeholder="Naam"></div>
           <div><label>Amount (₹) *</label><input id="pay-amount" type="number" placeholder="0"></div>
           <div><label>Due Date</label><input id="pay-due" type="date"></div>
-          <div><label>Status</label>
-            <select id="pay-status">
-              <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
-            </select>
-          </div>
+          <div><label>Amount Received (₹)</label><input id="pay-received" type="number" placeholder="0"></div>
           <div><label>Payment Mode</label>
             <select id="pay-mode">
               <option value="">-- Select --</option>
@@ -227,15 +224,17 @@
         <button class="btn" onclick="paySave()">Save</button>
         <button class="btn light" onclick="payToggle(false)">Close</button>
       </div>
+
       <div id="pay-modal" class="ins-overlay" onclick="if(event.target===this) payModalClose()">
-      <div class="ins-modalCard" id="pay-modalBody"></div>
+        <div class="ins-modalCard" id="pay-modalBody"></div>
       </div>
 
       <div class="card pay-filters">
-        <input id="pay-search" placeholder="Party ya note search karein..." oninput="payRender()">
+        <input id="pay-search" placeholder="Party, note ya receipt no search karein..." oninput="payRender()">
         <select id="pay-filter" onchange="payRender()">
           <option value="all">Sab</option>
           <option value="pending">Pending</option>
+          <option value="partial">Partial</option>
           <option value="paid">Paid</option>
           <option value="overdue">Overdue</option>
         </select>
@@ -244,10 +243,11 @@
 
       <div class="card" style="margin-top:18px">
         <table>
-  <thead>
-    <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Mode</th><th>Note</th><th>Action</th></tr>  </thead>
-  <tbody id="pay-list"><tr><td colspan="10">Loading...</td></tr></tbody>
-</table>
+          <thead>
+            <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Mode</th><th>Note</th><th>Action</th></tr>
+          </thead>
+          <tbody id="pay-list"><tr><td colspan="10">Loading...</td></tr></tbody>
+        </table>
       </div>
     </div>
 
@@ -287,13 +287,13 @@
     <div class="footer">VNS Project · Made by Vikas Rawat</div>
   </div>
 
-  <script src="common.js?v=1"></script>
-  <script src="forms.js?v=1"></script>
-  <script src="users.js?v=1"></script>
-  <script src="insurance.js?v=2"></script>
+  <script src="common.js?v=3"></script>
+  <script src="forms.js?v=2"></script>
+  <script src="users.js?v=3"></script>
+  <script src="insurance.js?v=5"></script>
   <script src="insurance-import.js?v=1"></script>
-  <script src="payment.js?v=1"></script>
-  <script src="payment-import.js?v=1"></script>
+  <script src="payment.js?v=5"></script>
+  <script src="payment-import.js?v=5"></script>
   <script>checkSession()</script>
 </body>
 </html>
