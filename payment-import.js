@@ -1,9 +1,9 @@
 // ================= PAYMENT TRACKER: BILLING IMPORT (Excel / CSV) =================
 // Headings kuch bhi ho, aap khud map karte hain.
 
-let payImpHead = []   // file ki headings
-let payImpData = []   // file ki rows (arrays)
-let payImpMap = {}    // field -> column index
+let payImpHead = []
+let payImpData = []
+let payImpMap = {}
 
 const payImpFields = [
   { key: 'party', label: 'Party / Customer *', alias: ['party', 'customer', 'name', 'client'] },
@@ -25,10 +25,6 @@ function payImpDate(v) {
   m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
   return null
-}
-
-function payModalClose() {
-  document.getElementById('pay-modal').style.display = 'none'
 }
 
 function payImportOpen() {
@@ -63,11 +59,9 @@ function payImportFile(input) {
       payImpHead = rows[0].map((h, i) => String(h).trim() || ('Column ' + (i + 1)))
       payImpData = rows.slice(1)
 
-      // auto-guess
       payImpMap = {}
       payImpFields.forEach(f => {
-        const idx = payImpHead.findIndex(h => f.alias.includes(h.toLowerCase().replace(/[^a-z]/g, '')))
-        payImpMap[f.key] = idx
+        payImpMap[f.key] = payImpHead.findIndex(h => f.alias.includes(h.toLowerCase().replace(/[^a-z]/g, '')))
       })
 
       document.getElementById('pay-map').innerHTML = `
@@ -131,7 +125,9 @@ async function payImportRun() {
     if (exist.has(k) || seen.has(k)) { dup++; return }
     seen.add(k)
     fresh.push({
-      party: r.party, amount: r.amount, due_date: r.due_date,
+      party: r.party, amount: r.amount,
+      received: r.status === 'paid' ? r.amount : 0,
+      due_date: r.due_date,
       invoice_no: r.invoice_no || null, status: r.status, mode: r.mode, note: r.note,
       paid_on: r.status === 'paid' ? new Date().toLocaleDateString('en-CA') : null
     })
