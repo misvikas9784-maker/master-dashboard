@@ -145,6 +145,11 @@ function payEntryOpen(id) {
   document.getElementById('pay-modal').style.display = 'flex'
   payEntryKind()
 }
+function paySetKind(k) {
+  document.getElementById('pe-kind').value = k
+  document.querySelectorAll('.pay-chip').forEach(c => c.classList.toggle('active', c.dataset.k === k))
+  payEntryKind()
+}
 
 function payEntryKind() {
   const k = document.getElementById('pe-kind').value
