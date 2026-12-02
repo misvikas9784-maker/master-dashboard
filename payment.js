@@ -134,12 +134,11 @@ function payEntryOpen(id) {
         </div></div>
       <div><label>Amount (₹) *</label><input id="pe-amt" type="number" placeholder="0" value="${payBal(r) || ''}"></div>
       <div><label>Date</label><input id="pe-date" type="date" value="${payToday()}"></div>
-      <div id="pe-rnoBox"><label>Receipt Number</label><input id="pe-rno"></div>
+      <div id="pe-rnoBox"><label>Receipt Number *</label><input id="pe-rno" placeholder="Receipt number likhein"></div>
       <div id="pe-modeBox"><label>Payment Mode</label>
         <select id="pe-mode"><option value="">-- Select --</option>
           <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option></select></div>
-      <div id="pe-remarkBox"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="optional"></div>
-    </div>
+           <div id="pe-remarkBox"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="Remark likhein"></div>    </div>
     <button class="btn" onclick="payEntrySave('${id}')">Save Entry</button>
     <button class="btn light" onclick="payModalClose()">Cancel</button>`
   document.getElementById('pay-modal').style.display = 'flex'
@@ -158,7 +157,7 @@ function payEntryKind() {
   document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
   document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
-  if (rc) document.getElementById('pe-rno').value = payNextNo(k)
+    document.getElementById('pe-rno').placeholder = 'Receipt number likhein'
 }
 
 async function payEntrySave(id) {
