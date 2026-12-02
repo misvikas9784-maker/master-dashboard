@@ -1,6 +1,4 @@
 // ================= PAYMENT TRACKER: BILLING IMPORT (Excel / CSV) =================
-// Headings kuch bhi ho, aap khud map karte hain.
-
 let payImpHead = []
 let payImpData = []
 let payImpMap = {}
@@ -8,7 +6,7 @@ let payImpMap = {}
 const payImpFields = [
   { key: 'party', label: 'Party / Customer *', alias: ['party', 'customer', 'name', 'client'] },
   { key: 'amount', label: 'Amount *', alias: ['amount', 'total', 'balance', 'due'] },
-  { key: 'due_date', label: 'Due Date', alias: ['duedate', 'due', 'date'] },
+  { key: 'due_date', label: 'Due Date (agar file me ho)', alias: ['duedate', 'due', 'date'] },
   { key: 'invoice_no', label: 'Invoice / Bill No', alias: ['invoice', 'bill', 'billno'] },
   { key: 'status', label: 'Status', alias: ['status'] },
   { key: 'mode', label: 'Payment Mode', alias: ['mode'] },
@@ -31,7 +29,11 @@ function payImportOpen() {
   payImpHead = []; payImpData = []; payImpMap = {}
   document.getElementById('pay-modalBody').innerHTML = `
     <h3>Billing Data Import (Excel / CSV)</h3>
-    <p class="ins-note">File ki pehli row headings ho. Upload ke baad aap khud chunenge ki kaunsa column kahan jayega. Duplicate rows skip hongi.</p>
+    <p class="ins-note">File ki pehli row headings ho. Due date = <b>aaj (import ka din) + Credit Days</b>. Credit Days khali ho to file wali Due Date use hogi.</p>
+    <div class="ins-grid2">
+      <div><label>Credit Days</label><input id="pi-days" type="number" placeholder="jaise 30"></div>
+      ${payIsAdmin() ? `<div><label>Assign To (sabhi rows)</label><select id="pi-assign">${payUserOptions('')}</select></div>` : ''}
+    </div>
     <label>File chunein (.xlsx, .xls ya .csv)</label>
     <input type="file" id="pay-file" accept=".xlsx,.xls,.csv" onchange="payImportFile(this)">
     <div id="pay-map"></div>
@@ -114,7 +116,12 @@ async function payImportRun() {
   const prev = document.getElementById('pay-prev')
   btn.disabled = true; btn.textContent = 'Import ho raha hai...'
 
-  const key = r => [String(r.party).toLowerCase(), Number(r.amount), r.due_date || '', String(r.invoice_no || '').toLowerCase()].join('|')
+  const days = parseInt(document.getElementById('pi-days').value, 10) || null
+  const asg = document.getElementById('pi-assign') ? (document.getElementById('pi-assign').value || null) : null
+  const today = payToday()
+
+  // duplicate: party + amount + invoice no
+  const key = r => [String(r.party).toLowerCase(), Number(r.amount), String(r.invoice_no || '').toLowerCase()].join('|')
   const exist = new Set(payRows.map(key))
   const seen = new Set()
   let dup = 0
@@ -124,13 +131,16 @@ async function payImportRun() {
     const k = key(r)
     if (exist.has(k) || seen.has(k)) { dup++; return }
     seen.add(k)
-    fresh.push({
+    const row = {
       party: r.party, amount: r.amount,
       received: r.status === 'paid' ? r.amount : 0,
-      due_date: r.due_date,
+      due_date: days ? payAddDays(today, days) : r.due_date,
+      credit_days: days, bill_date: today,
       invoice_no: r.invoice_no || null, status: r.status, mode: r.mode, note: r.note,
-      paid_on: r.status === 'paid' ? new Date().toLocaleDateString('en-CA') : null
-    })
+      paid_on: r.status === 'paid' ? today : null
+    }
+    if (asg) row.assigned_to = asg
+    fresh.push(row)
   })
 
   if (!fresh.length) {
@@ -145,6 +155,6 @@ async function payImportRun() {
     return
   }
   payModalClose()
-  showPopup('Import ho gaya', `${fresh.length} billing records judi, ${dup} duplicate skip hui.`, false)
+  showPopup('Import ho gaya', `${fresh.length} bills judi, ${dup} duplicate skip hui.` + (days ? ` Due date: aaj + ${days} din.` : ''), false)
   payInit()
 }
