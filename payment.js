@@ -238,7 +238,7 @@ function payHistory(id) {
           <td>${esc(e.receipt_no || '-')}</td><td>${payMoney(e.amount)}</td>
           <td>${esc(e.mode || '-')}</td><td>${esc(e.remark || '-')}</td>
           ${isAdmin ? `<td><button class="btn small danger" onclick="payEntryDelete('${e.id}','${id}')">Delete</button></td>` : ''}
-        </tr>`).join('') : (payNum(r.received) > 0 ? '' : `<tr><td colspan="7">Koi entry nahi</td></tr>`)}
+        </tr>`).join('') : (payNum(r.received) > 0 ? '' : `<tr><td colspan="7">Empty Entry </td></tr>`)}
       </tbody></table></div>
     <button class="btn light" onclick="payModalClose()">Close</button>`
   document.getElementById('pay-modal').style.display = 'flex'
