@@ -1,37 +1,158 @@
-/* Payment Tracker */
-.pay-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
-.pay-stat {
-  background: var(--surface); border: 1px solid var(--border);
-  border-left: 4px solid #f59e0b; border-radius: 16px; padding: 18px 20px;
-  display: flex; flex-direction: column; gap: 4px;
-}
-.pay-stat span { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
-.pay-stat b { font-size: 26px; font-weight: 800; color: #fff; }
-.pay-stat small { color: var(--muted); font-size: 12px; }
-.pay-stat.ok { border-left-color: #22c55e; }
-.pay-stat.bad { border-left-color: var(--danger); }
+// ================= PAYMENT TRACKER (Customer / Insurance / TDS / TCS / Credit Note) =================
+let payRows = []
+let payEntries = []
+let payEditId = null
 
-.pay-form { margin-bottom: 22px; border-top: 5px solid #3b82f6; }
-.pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; margin-bottom: 8px; }
-.pay-filters { display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: center; padding: 16px; }
-.pay-filters input, .pay-filters select { margin: 0; }
+appInit.push(() => payInit())
+sectionReset.push(() => { payToggle(false); payModalClose() })
 
-.pay-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid; }
-.pay-badge.paid { color: #4ade80; background: rgba(34,197,94,.14); border-color: #166534; }
-.pay-badge.pending { color: #fbbf24; background: rgba(245,158,11,.12); border-color: #7a5f1c; }
-.pay-badge.overdue { color: var(--danger); background: rgba(248,113,113,.12); border-color: #7a2c2c; }
+const payNum = n => Number(n || 0)
+function payMoney(n) { return '₹' + payNum(n).toLocaleString('en-IN') }
+function payToday() { return new Date().toLocaleDateString('en-CA') }
+function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
 
-@media (max-width: 760px) {
-  .pay-stats, .pay-grid, .pay-filters { grid-template-columns: 1fr; }
+const payKinds = {
+  receipt: { label: 'Customer' },
+  insurance_receipt: { label: 'Insurance' },
+  tds: { label: 'TDS' },
+  tcs: { label: 'TCS' },
+  credit_note: { label: 'Credit Note' }
 }
-.pay-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.pay-badge.partial { color: #60a5fa; background: rgba(59,130,246,.14); border-color: #1d4ed8; }
-.pay-total td { font-weight: 800; background: var(--surface-2) !important; border-top: 2px solid var(--border); }
-.pay-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
-.pay-chip {
-  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
-  border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600;
-  font-family: inherit; cursor: pointer;
+const payIsReceipt = k => k === 'receipt' || k === 'insurance_receipt'
+
+// ---------- calculations ----------
+const payEnt = id => payEntries.filter(e => e.payment_id === id)
+const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
+const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
+const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
+const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
+
+function payState(r) {
+  const bal = payBal(r)
+  if (bal <= 0) return 'paid'
+  if (r.due_date && r.due_date < payToday()) return 'overdue'
+  return (payRecv(r) + payAdj(r)) > 0 ? 'partial' : 'pending'
 }
-.pay-chip:hover { color: #fff; border-color: #3b82f6; }
-.pay-chip.active { background: linear-gradient(180deg, #3b82f6, #2563eb); color: #fff; border-color: #1d4ed8; }
+const payLabel = { paid: 'Paid', partial: 'Partial', pending: 'Pending', overdue: 'Overdue' }
+
+// ---------- load ----------
+async function payInit() {
+  const [p, e] = await Promise.all([
+    db.from('pay_payments').select('*').order('created_at', { ascending: false }),
+    db.from('pay_entries').select('*').order('created_at')
+  ])
+  const err = p.error || e.error
+  if (err) {
+    document.getElementById('pay-list').innerHTML =
+      '<tr><td colspan="10">Error: ' + esc(err.message) + '<br>Pehle pay_entries ka SQL chalayein.</td></tr>'
+    return
+  }
+  payRows = p.data; payEntries = e.data
+  payRender()
+}
+
+// ---------- add / edit payment (bill) ----------
+function payToggle(open) {
+  const box = document.getElementById('pay-formBox')
+  const want = open === undefined ? box.style.display !== 'block' : open
+  box.style.display = want ? 'block' : 'none'
+  if (want && !payEditId) payClearForm()
+  if (!want) payEditId = null
+}
+
+function payClearForm() {
+  document.getElementById('pay-formTitle').textContent = 'Naya Payment'
+  ;['pay-party', 'pay-amount', 'pay-due', 'pay-note', 'pay-received'].forEach(id => document.getElementById(id).value = '')
+  document.getElementById('pay-mode').value = ''
+}
+
+function payEdit(id) {
+  const r = payRows.find(x => x.id === id); if (!r) return
+  payEditId = id
+  document.getElementById('pay-formTitle').textContent = 'Payment Edit Karein'
+  document.getElementById('pay-party').value = r.party || ''
+  document.getElementById('pay-amount').value = r.amount || ''
+  document.getElementById('pay-received').value = r.received || ''
+  document.getElementById('pay-due').value = r.due_date || ''
+  document.getElementById('pay-mode').value = r.mode || ''
+  document.getElementById('pay-note').value = r.note || ''
+  document.getElementById('pay-formBox').style.display = 'block'
+  window.scrollTo(0, 0)
+}
+
+async function paySave() {
+  const party = document.getElementById('pay-party').value.trim()
+  const amount = Number(document.getElementById('pay-amount').value)
+  const received = Number(document.getElementById('pay-received').value) || 0
+  if (!party || !amount) { showPopup('Adhura form', 'Party ka naam aur amount likhein', true); return }
+  if (received > amount) { showPopup('Galat amount', 'Received amount, total se zyada nahi ho sakta', true); return }
+  const row = {
+    party, amount, received,
+    due_date: document.getElementById('pay-due').value || null,
+    status: received >= amount ? 'paid' : 'pending',
+    mode: document.getElementById('pay-mode').value || null,
+    note: document.getElementById('pay-note').value.trim() || null,
+    paid_on: received >= amount ? payToday() : null
+  }
+  const q = payEditId ? db.from('pay_payments').update(row).eq('id', payEditId) : db.from('pay_payments').insert([row])
+  const { error } = await q
+  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  const wasEdit = !!payEditId
+  payEditId = null
+  payToggle(false)
+  showPopup(wasEdit ? 'Payment update ho gaya' : 'Payment save ho gaya', party + ' · ' + payMoney(amount), false)
+  payInit()
+}
+
+async function payDelete(id) {
+  if (!confirm('Ye payment aur uski saari entries delete ho jayengi. Pakka?')) return
+  const { error } = await db.from('pay_payments').delete().eq('id', id)
+  if (error) { show('Error: ' + error.message, true); return }
+  payInit()
+}
+
+// ---------- ledger entry ----------
+function payEntryOpen(id) {
+  const r = payRows.find(x => x.id === id); if (!r) return
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>Entry: ${esc(r.party)}</h3>
+    <p class="ins-note">Amount ${payMoney(r.amount)} · Balance <b>${payMoney(payBal(r))}</b></p>
+    <div class="ins-grid2">
+      <div style="grid-column:1/-1"><label>Entry Type *</label>
+        <input type="hidden" id="pe-kind" value="receipt">
+        <div class="pay-chips">
+          ${Object.keys(payKinds).map(k => `<button type="button" class="pay-chip ${k === 'receipt' ? 'active' : ''}" data-k="${k}" onclick="paySetKind('${k}')">${payKinds[k].label}</button>`).join('')}
+        </div></div>
+      <div><label>Amount (₹) *</label><input id="pe-amt" type="number" placeholder="0" value="${payBal(r) || ''}"></div>
+      <div><label>Date</label><input id="pe-date" type="date" value="${payToday()}"></div>
+      <div id="pe-rnoBox"><label>Receipt Number *</label><input id="pe-rno" placeholder="Receipt number likhein"></div>
+      <div id="pe-modeBox"><label>Payment Mode</label>
+        <select id="pe-mode"><option value="">-- Select --</option>
+          <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option></select></div>
+      <div id="pe-remarkBox" style="grid-column:1/-1"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="Remark likhein"></div>
+    </div>
+    <button class="btn" onclick="payEntrySave('${id}')">Save Entry</button>
+    <button class="btn light" onclick="payModalClose()">Cancel</button>`
+  document.getElementById('pay-modal').style.display = 'flex'
+  payEntryKind()
+}
+
+function paySetKind(k) {
+  document.getElementById('pe-kind').value = k
+  document.querySelectorAll('.pay-chip').forEach(c => c.classList.toggle('active', c.dataset.k === k))
+  payEntryKind()
+}
+
+function payEntryKind() {
+  const k = document.getElementById('pe-kind').value
+  const rc = payIsReceipt(k)
+  document.getElementById('pe-rnoBox').style.display = rc ? '' : 'none'
+  document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
+  document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
+  document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
+}
+
+async function payEntrySave(id) {
+  const r = payRows.find(x => x.id === id)
+  const kind = document.getElementById('pe-kind').value
+  const amount = Number(document.getElementById('pe-am
