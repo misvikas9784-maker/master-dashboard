@@ -205,20 +205,20 @@
       <div id="pay-formBox" class="card pay-form" style="display:none">
         <h3 id="pay-formTitle">Naya Payment</h3>
         <div class="pay-grid">
-          <div><label>Party / Customer ka Name *</label><input id="pay-party" placeholder="Name"></div>
+          <div><label>Party / Customer ka naam *</label><input id="pay-party" placeholder="Naam"></div>
           <div><label>Amount (₹) *</label><input id="pay-amount" type="number" placeholder="0"></div>
+          <div><label>Credit Days</label><input id="pay-days" type="number" placeholder="jaise 30 (aaj + days = due date)"></div>
           <div><label>Due Date</label><input id="pay-due" type="date"></div>
           <div><label>Amount Received (₹)</label><input id="pay-received" type="number" placeholder="0"></div>
           <div><label>Payment Mode</label>
             <select id="pay-mode">
               <option value="">-- Select --</option>
-              <option>Cash</option>
-              <option>UPI</option>
-              <option>Bank Transfer</option>
-              <option>Cheque</option>
-              <option>Card</option>
+              <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option>
             </select>
           </div>
+          <div id="pay-assignBox"><label>Assign To (User)</label><select id="pay-assign"><option value="">-- Koi nahi --</option></select></div>
+          <div><label>Note</label><input id="pay-note" placeholder="Koi note (optional)"></div>
+        </div>
           <div><label>Note</label><input id="pay-note" placeholder="Koi note (optional)"></div>
         </div>
         <button class="btn" onclick="paySave()">Save</button>
@@ -242,9 +242,9 @@
       </div>
 
       <div class="card" style="margin-top:18px">
-        <table>
+                <table>
           <thead>
-            <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Mode</th><th>Note</th><th>Action</th></tr>
+            <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Assigned To</th><th>Note</th><th>Action</th></tr>
           </thead>
           <tbody id="pay-list"><tr><td colspan="10">Loading...</td></tr></tbody>
         </table>
