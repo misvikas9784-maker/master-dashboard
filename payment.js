@@ -1,4 +1,4 @@
-// ================= PAYMENT TRACKER (receipts / TDS / TCS / credit note) =================
+// ================= PAYMENT TRACKER (Customer / Insurance / TDS / TCS / Credit Note) =================
 let payRows = []
 let payEntries = []
 let payEditId = null
@@ -12,18 +12,18 @@ function payToday() { return new Date().toLocaleDateString('en-CA') }
 function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
 
 const payKinds = {
-  Customer_Payment: { label: 'Customer_Payment', prefix: 'CUS-' },
-  insurance_Payment: { label: 'insurance_Payment', prefix: 'INS-' },
+  receipt: { label: 'Customer' },
+  insurance_receipt: { label: 'Insurance' },
   tds: { label: 'TDS' },
   tcs: { label: 'TCS' },
   credit_note: { label: 'Credit Note' }
 }
-const payIsReceipt = k => k === 'receipt' || k === 'insurance_Payment'
+const payIsReceipt = k => k === 'receipt' || k === 'insurance_receipt'
 
 // ---------- calculations ----------
 const payEnt = id => payEntries.filter(e => e.payment_id === id)
 const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
-const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_Payment'])
+const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
 const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
 const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
 
@@ -34,15 +34,6 @@ function payState(r) {
   return (payRecv(r) + payAdj(r)) > 0 ? 'partial' : 'pending'
 }
 const payLabel = { paid: 'Paid', partial: 'Partial', pending: 'Pending', overdue: 'Overdue' }
-
-function payNextNo(kind) {
-  const p = payKinds[kind].prefix
-  let max = 0
-  payEntries.forEach(e => {
-    if (e.receipt_no && e.receipt_no.startsWith(p)) max = Math.max(max, parseInt(e.receipt_no.slice(p.length), 10) || 0)
-  })
-  return p + String(max + 1).padStart(4, '0')
-}
 
 // ---------- load ----------
 async function payInit() {
@@ -109,7 +100,7 @@ async function paySave() {
   const wasEdit = !!payEditId
   payEditId = null
   payToggle(false)
-  showPopup(wasEdit ? 'Payment updated' : 'Payment saved', party + ' · ' + payMoney(amount), false)
+  showPopup(wasEdit ? 'Payment update ho gaya' : 'Payment save ho gaya', party + ' · ' + payMoney(amount), false)
   payInit()
 }
 
@@ -127,7 +118,7 @@ function payEntryOpen(id) {
     <h3>Entry: ${esc(r.party)}</h3>
     <p class="ins-note">Amount ${payMoney(r.amount)} · Balance <b>${payMoney(payBal(r))}</b></p>
     <div class="ins-grid2">
-            <div style="grid-column:1/-1"><label>Entry Type *</label>
+      <div style="grid-column:1/-1"><label>Entry Type *</label>
         <input type="hidden" id="pe-kind" value="receipt">
         <div class="pay-chips">
           ${Object.keys(payKinds).map(k => `<button type="button" class="pay-chip ${k === 'receipt' ? 'active' : ''}" data-k="${k}" onclick="paySetKind('${k}')">${payKinds[k].label}</button>`).join('')}
@@ -138,12 +129,14 @@ function payEntryOpen(id) {
       <div id="pe-modeBox"><label>Payment Mode</label>
         <select id="pe-mode"><option value="">-- Select --</option>
           <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option></select></div>
-           <div id="pe-remarkBox"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="Remark likhein"></div>    </div>
+      <div id="pe-remarkBox" style="grid-column:1/-1"><label id="pe-remarkLbl">Remark</label><input id="pe-remark" placeholder="Remark likhein"></div>
+    </div>
     <button class="btn" onclick="payEntrySave('${id}')">Save Entry</button>
     <button class="btn light" onclick="payModalClose()">Cancel</button>`
   document.getElementById('pay-modal').style.display = 'flex'
   payEntryKind()
 }
+
 function paySetKind(k) {
   document.getElementById('pe-kind').value = k
   document.querySelectorAll('.pay-chip').forEach(c => c.classList.toggle('active', c.dataset.k === k))
@@ -157,7 +150,6 @@ function payEntryKind() {
   document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
   document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
-    document.getElementById('pe-rno').placeholder = 'Receipt number likhein'
 }
 
 async function payEntrySave(id) {
@@ -184,7 +176,7 @@ async function payEntrySave(id) {
     showPopup('Entry save nahi hui', dup ? 'Ye receipt number pehle se use ho chuka hai' : error.message, true); return
   }
   payModalClose()
-  showPopup(payKinds[kind].label + ' save ho gayi', (rno ? rno + ' · ' : '') + payMoney(amount), false)
+  showPopup(payKinds[kind].label + ' entry save ho gayi', (rno ? rno + ' · ' : '') + payMoney(amount), false)
   payInit()
 }
 
