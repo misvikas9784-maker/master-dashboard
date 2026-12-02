@@ -6,7 +6,7 @@
   <title>VNS Project</title>
   <link rel="stylesheet" href="style.css?v=12">
   <link rel="stylesheet" href="insurance.css?v=9">
-  <link rel="stylesheet" href="payment.css?v=7">
+  <link rel="stylesheet" href="payment.css?v=8">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -187,7 +187,117 @@
       </div>
     </div>
 
-   PAYMENT TRACKER
+    <!-- ========== SECTION: PAYMENT TRACKER (payment.js) ========== -->
+    <div class="section" id="sec-payment" style="display:none">
+      <div class="top">
+        <div>
+          <h1>Payment Tracker</h1>
+          <small>Pipelines, follow-up, report aur settings</small>
+        </div>
+        <div>
+          <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
+          <button class="btn" onclick="payToggle()">+ Add Payment</button>
+        </div>
+      </div>
+
+      <div class="card pay-bar">
+        <div class="pay-tabs">
+          <button class="pay-tab active" data-v="bills" onclick="paySetView('bills')">📄 Bills</button>
+          <button class="pay-tab" data-v="follow" onclick="paySetView('follow')">📞 Follow-up</button>
+          <button class="pay-tab" data-v="report" onclick="paySetView('report')">📊 Report</button>
+          <button class="pay-tab" data-v="settings" id="pay-tabSettings" style="display:none" onclick="paySetView('settings')">⚙️ Settings</button>
+        </div>
+        <div class="pay-pipeWrap">
+          <label>Pipeline</label>
+          <select id="pay-pipe" onchange="payPipeChange()"><option value="all">All Pipelines</option></select>
+        </div>
+      </div>
+
+      <div id="pay-formBox" class="card pay-form" style="display:none">
+        <h3 id="pay-formTitle">Naya Payment</h3>
+        <div class="pay-grid">
+          <div><label>Pipeline</label><select id="pay-pipeSel" onchange="payFormPipe()"><option value="">-- No pipeline --</option></select></div>
+          <div><label>Party / Customer ka naam *</label><input id="pay-party" placeholder="Naam"></div>
+          <div><label>Amount (₹) *</label><input id="pay-amount" type="number" placeholder="0"></div>
+          <div><label>Credit Days</label><input id="pay-days" type="number" placeholder="jaise 30 (aaj + days = due date)"></div>
+          <div><label>Due Date</label><input id="pay-due" type="date"></div>
+          <div><label>Amount Received (₹)</label><input id="pay-received" type="number" placeholder="0"></div>
+          <div><label>Payment Mode</label>
+            <select id="pay-mode">
+              <option value="">-- Select --</option>
+              <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option>
+            </select>
+          </div>
+          <div id="pay-assignBox"><label>Assign To (User)</label><select id="pay-assign"><option value="">-- Koi nahi --</option></select></div>
+          <div><label>Note</label><input id="pay-note" placeholder="Koi note (optional)"></div>
+        </div>
+        <button class="btn" onclick="paySave()">Save</button>
+        <button class="btn light" onclick="payToggle(false)">Close</button>
+      </div>
+
+      <div id="pay-modal" class="ins-overlay" onclick="if(event.target===this) payModalClose()">
+        <div class="ins-modalCard" id="pay-modalBody"></div>
+      </div>
+
+      <!-- VIEW: Bills -->
+      <div id="pay-v-bills">
+        <div class="pay-stats" id="pay-stats"></div>
+        <div class="card pay-filters">
+          <input id="pay-search" placeholder="Party, note, receipt no ya user search karein..." oninput="payRender()">
+          <select id="pay-filter" onchange="payRender()">
+            <option value="all">Sab</option>
+            <option value="pending">Pending</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+            <option value="overdue">Overdue</option>
+          </select>
+          <button class="btn light" onclick="payDownload()">Download Excel (CSV)</button>
+        </div>
+        <div class="card" style="margin-top:18px">
+          <table>
+            <thead>
+              <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Assigned To</th><th>Note</th><th>Action</th></tr>
+            </thead>
+            <tbody id="pay-list"><tr><td colspan="10">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- VIEW: Follow-up -->
+      <div id="pay-v-follow" style="display:none">
+        <div class="card pay-filters">
+          <input id="pay-fuSearch" placeholder="Party search karein..." oninput="payRenderFollow()">
+          <select id="pay-fuMode" onchange="payRenderFollow()">
+            <option value="core">Overdue + Partial</option>
+            <option value="all">Sab unpaid</option>
+          </select>
+          <span class="ins-sub" id="pay-fuCount"></span>
+        </div>
+        <div class="card" style="margin-top:18px" id="pay-followBody">Loading...</div>
+      </div>
+
+      <!-- VIEW: Report -->
+      <div id="pay-v-report" style="display:none">
+        <div class="pay-repTop">
+          <button class="btn light" onclick="payReportDownload()">Download Report (CSV)</button>
+        </div>
+        <div id="pay-reportBody">Loading...</div>
+      </div>
+
+      <!-- VIEW: Settings (admin) -->
+      <div id="pay-v-settings" style="display:none">
+        <div class="card" style="margin-bottom:18px">
+          <h3>Naya Pipeline Banayein</h3>
+          <div class="pay-grid">
+            <div><label>Pipeline ka naam *</label><input id="pay-newPipe" placeholder="jaise Insurance Dues"></div>
+            <div><label>Default Credit Days</label><input id="pay-newDays" type="number" placeholder="jaise 30 (optional)"></div>
+          </div>
+          <button class="btn" onclick="payCreatePipe()">Create Pipeline</button>
+        </div>
+        <div id="pay-pipeList"></div>
+      </div>
+    </div>
+
     <!-- ========== SECTION: USERS (users.js) ========== -->
     <div class="section" id="sec-users" style="display:none">
       <div class="top">
@@ -229,8 +339,8 @@
   <script src="users.js?v=3"></script>
   <script src="insurance.js?v=5"></script>
   <script src="insurance-import.js?v=1"></script>
-  <script src="payment.js?v=9"></script>
-  <script src="payment-import.js?v=6"></script>
+  <script src="payment.js?v=10"></script>
+  <script src="payment-import.js?v=7"></script>
   <script>checkSession()</script>
 </body>
 </html>
