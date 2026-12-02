@@ -199,7 +199,7 @@ async function payEntrySave(id) {
   const amount = Number(document.getElementById('pe-amt').value)
   const remark = document.getElementById('pe-remark').value.trim()
   if (!amount || amount <= 0) { showPopup('Adhura form', 'Sahi amount likhein', true); return }
-  if (amount > payBal(r)) { showPopup('Galat amount', 'Amount balance (' + payMoney(payBal(r)) + ') se zyada hai', true); return }
+  if (amount > payBal(r)) { showPopup('Galat amount', 'Amount  (' + payMoney(payBal(r)) + ') se zyada hai', true); return }
   if (kind === 'credit_note' && !remark) { showPopup('Adhura form', 'Credit Note me remark likhna zaroori hai', true); return }
   const rc = payIsReceipt(kind)
   const rno = rc ? document.getElementById('pe-rno').value.trim() : ''
@@ -227,7 +227,7 @@ function payHistory(id) {
   const isAdmin = payIsAdmin()
   document.getElementById('pay-modalBody').innerHTML = `
     <h3>${esc(r.party)} · Ledger</h3>
-    <p class="ins-note">Amount ${payMoney(r.amount)} · Received ${payMoney(payRecv(r))} · TDS/TCS/CN ${payMoney(payAdj(r))} · <b>Balance ${payMoney(payBal(r))}</b></p>
+    <p class="ins-note">Amount ${payMoney(r.amount)} · Received ${payMoney(payRecv(r))} · TDS/TCS/CN ${payMoney(payAdj(r))} · <b> ${payMoney(payBal(r))}</b></p>
     <div class="ins-histWrap"><table>
       <thead><tr><th>Date</th><th>Type</th><th>Receipt No</th><th>Amount</th><th>Mode</th><th>Remark</th>${isAdmin ? '<th></th>' : ''}</tr></thead>
       <tbody>
@@ -245,7 +245,7 @@ function payHistory(id) {
 }
 
 async function payEntryDelete(eid, pid) {
-  if (!confirm('Ye entry delete karni hai? Balance dobara badh jayega.')) return
+  if (!confirm('Ye entry delete karni hai?  dobara badh jayega.')) return
   const { error } = await db.from('pay_entries').delete().eq('id', eid)
   if (error) { show('Error: ' + error.message, true); return }
   await payInit()
@@ -284,8 +284,8 @@ function payRender() {
        <span>${title}</span><b>${big}</b><small>${small}</small></div>`
   document.getElementById('pay-stats').innerHTML =
     card('all', '', 'All', payRows.length + ' bills', 'Billed ' + payMoney(sum(payRows, r => payNum(r.amount)))) +
-    card('pending', 'warn', 'Pending', pend.length + ' bills', 'Balance ' + payMoney(sum(pend, payBal))) +
-    card('overdue', 'bad', 'Overdue', od.length + ' bills', 'Balance ' + payMoney(sum(od, payBal)))
+    card('pending', 'warn', 'Pending', pend.length + ' bills', ' ' + payMoney(sum(pend, payBal))) +
+    card('overdue', 'bad', 'Overdue', od.length + ' bills', ' ' + payMoney(sum(od, payBal)))
 
   const rows = payFiltered()
   const list = document.getElementById('pay-list')
@@ -332,7 +332,7 @@ function payDownload() {
   const rows = payFiltered()
   if (!rows.length) { show('Download ke liye koi record nahi', true); return }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'
-  const lines = [['Party', 'Invoice No', 'Amount', 'Received', 'TDS', 'TCS', 'Credit Note', 'Balance', 'Credit Days', 'Due Date', 'Status', 'Assigned To', 'Receipt Nos', 'Note'].map(q).join(',')]
+  const lines = [['Party', 'Invoice No', 'Amount', 'Received', 'TDS', 'TCS', 'Credit Note', 'Dues Balance', 'Credit Days', 'Due Date', 'Status', 'Assigned To', 'Receipt Nos', 'Note'].map(q).join(',')]
   rows.forEach(r => lines.push([
     r.party, r.invoice_no || '', r.amount, payRecv(r),
     payEntSum(r.id, ['tds']), payEntSum(r.id, ['tcs']), payEntSum(r.id, ['credit_note']),
