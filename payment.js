@@ -113,7 +113,7 @@ async function paySave() {
   const amount = Number(document.getElementById('pay-amount').value)
   const received = Number(document.getElementById('pay-received').value) || 0
   const days = parseInt(document.getElementById('pay-days').value, 10) || null
-  if (!party || !amount) { showPopup('Adhura form', 'Party ka naam aur amount likhein', true); return }
+  if (!party || !amount) { showPopup('Fill Form', 'Enter Party Name and Amount (Customer & Amount are mandatory).', true); return }
   if (received > amount) { showPopup('Galat amount', 'Received amount, total se zyada nahi ho sakta', true); return }
 
   let due = document.getElementById('pay-due').value || null
