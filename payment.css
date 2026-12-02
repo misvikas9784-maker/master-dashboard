@@ -1,32 +1,56 @@
-/* Payment Tracker */
-.pay-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
+/* ================= PAYMENT TRACKER (classes "pay-") ================= */
+
+/* ---------- Top boxes: All / Pending / Overdue ---------- */
+.pay-stats {
+  display: grid; grid-template-columns: repeat(3, minmax(200px, 260px));
+  gap: 16px; margin-bottom: 22px; justify-content: start;
+}
 .pay-stat {
   background: var(--surface); border: 1px solid var(--border);
-  border-left: 4px solid #f59e0b; border-radius: 16px; padding: 18px 20px;
+  border-left: 4px solid #3b82f6; border-radius: 16px; padding: 18px 20px;
   display: flex; flex-direction: column; gap: 4px;
 }
 .pay-stat span { color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
 .pay-stat b { font-size: 26px; font-weight: 800; color: #fff; }
 .pay-stat small { color: var(--muted); font-size: 12px; }
 .pay-stat.ok { border-left-color: #22c55e; }
+.pay-stat.warn { border-left-color: #f59e0b; }
 .pay-stat.bad { border-left-color: var(--danger); }
+.pay-stat.clickable { cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.pay-stat.clickable:hover { transform: translateY(-2px); }
+.pay-stat.active { box-shadow: 0 0 0 2px #3b82f6; background: rgba(59,130,246,.08); }
 
+/* ---------- Add / Edit form ---------- */
 .pay-form { margin-bottom: 22px; border-top: 5px solid #3b82f6; }
 .pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; margin-bottom: 8px; }
-.pay-filters { display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: center; padding: 16px; }
+
+/* ---------- Search + filter bar ---------- */
+.pay-filters {
+  display: grid; grid-template-columns: 1fr 180px auto; gap: 12px;
+  align-items: center; padding: 16px;
+}
 .pay-filters input, .pay-filters select { margin: 0; }
 
-.pay-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid; }
+/* ---------- Status badges ---------- */
+.pay-badge {
+  display: inline-block; padding: 4px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; border: 1px solid;
+}
 .pay-badge.paid { color: #4ade80; background: rgba(34,197,94,.14); border-color: #166534; }
 .pay-badge.pending { color: #fbbf24; background: rgba(245,158,11,.12); border-color: #7a5f1c; }
+.pay-badge.partial { color: #60a5fa; background: rgba(59,130,246,.14); border-color: #1d4ed8; }
 .pay-badge.overdue { color: var(--danger); background: rgba(248,113,113,.12); border-color: #7a2c2c; }
 
-@media (max-width: 760px) {
-  .pay-stats, .pay-grid, .pay-filters { grid-template-columns: 1fr; }
+/* ---------- Total row ---------- */
+.pay-total td {
+  font-weight: 800; background: var(--surface-2) !important;
+  border-top: 2px solid var(--border);
 }
-.pay-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
-.pay-badge.partial { color: #60a5fa; background: rgba(59,130,246,.14); border-color: #1d4ed8; }
-.pay-total td { font-weight: 800; background: var(--surface-2) !important; border-top: 2px solid var(--border); }
+
+/* ---------- Assigned To dropdown (table me) ---------- */
+.pay-assignSel { height: 38px; min-width: 150px; margin: 0; padding: 6px 10px; font-size: 13px; }
+
+/* ---------- Entry type buttons: Customer / Insurance / TDS / TCS / Credit Note ---------- */
 .pay-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
 .pay-chip {
   background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
@@ -34,4 +58,12 @@
   font-family: inherit; cursor: pointer;
 }
 .pay-chip:hover { color: #fff; border-color: #3b82f6; }
-.pay-chip.active { background: linear-gradient(180deg, #3b82f6, #2563eb); color: #fff; border-color: #1d4ed8; }
+.pay-chip.active {
+  background: linear-gradient(180deg, #3b82f6, #2563eb);
+  color: #fff; border-color: #1d4ed8;
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 760px) {
+  .pay-stats, .pay-grid, .pay-filters { grid-template-columns: 1fr; }
+}
