@@ -142,7 +142,7 @@ async function payAssign(id, uid) {
   const { error } = await db.from('pay_payments').update({ assigned_to: uid || null }).eq('id', id)
   if (error) { show('Error: ' + error.message, true); return }
   const r = payRows.find(x => x.id === id); if (r) r.assigned_to = uid || null
-  show('Assign ho gaya', false)
+  show('Assign Follow up', false)
 }
 
 async function payDelete(id) {
