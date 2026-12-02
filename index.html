@@ -187,68 +187,7 @@
       </div>
     </div>
 
-    <!-- ========== SECTION: PAYMENT TRACKER (payment.js) ========== -->
-    <div class="section" id="sec-payment" style="display:none">
-      <div class="top">
-        <div>
-          <h1>Payment Tracker</h1>
-          <small>Bills, receipts, TDS / TCS aur credit note</small>
-        </div>
-        <div>
-          <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
-          <button class="btn" onclick="payToggle()">+ Add Payment</button>
-        </div>
-      </div>
-
-      <div class="pay-stats" id="pay-stats"></div>
-
-      <div id="pay-formBox" class="card pay-form" style="display:none">
-        <h3 id="pay-formTitle">Naya Payment</h3>
-        <div class="pay-grid">
-          <div><label>Party / Customer ka naam *</label><input id="pay-party" placeholder="Naam"></div>
-          <div><label>Amount (₹) *</label><input id="pay-amount" type="number" placeholder="0"></div>
-          <div><label>Credit Days</label><input id="pay-days" type="number" placeholder="jaise 30 (aaj + days = due date)"></div>
-          <div><label>Due Date</label><input id="pay-due" type="date"></div>
-          <div><label>Amount Received (₹)</label><input id="pay-received" type="number" placeholder="0"></div>
-          <div><label>Payment Mode</label>
-            <select id="pay-mode">
-              <option value="">-- Select --</option>
-              <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option>
-            </select>
-          </div>
-          <div id="pay-assignBox"><label>Assign To (User)</label><select id="pay-assign"><option value="">-- Koi nahi --</option></select></div>
-          <div><label>Note</label><input id="pay-note" placeholder="Koi note (optional)"></div>
-        </div>
-        <button class="btn" onclick="paySave()">Save</button>
-        <button class="btn light" onclick="payToggle(false)">Close</button>
-      </div>
-
-      <div id="pay-modal" class="ins-overlay" onclick="if(event.target===this) payModalClose()">
-        <div class="ins-modalCard" id="pay-modalBody"></div>
-      </div>
-
-      <div class="card pay-filters">
-        <input id="pay-search" placeholder="Party, note ya receipt no search karein..." oninput="payRender()">
-        <select id="pay-filter" onchange="payRender()">
-          <option value="all">Sab</option>
-          <option value="pending">Pending</option>
-          <option value="partial">Partial</option>
-          <option value="paid">Paid</option>
-          <option value="overdue">Overdue</option>
-        </select>
-        <button class="btn light" onclick="payDownload()">Download Excel (CSV)</button>
-      </div>
-
-      <div class="card" style="margin-top:18px">
-        <table>
-          <thead>
-            <tr><th>Party</th><th>Amount</th><th>Received</th><th>TDS / TCS / CN</th><th>Balance</th><th>Due Date</th><th>Status</th><th>Assigned To</th><th>Note</th><th>Action</th></tr>
-          </thead>
-          <tbody id="pay-list"><tr><td colspan="10">Loading...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
-
+   PAYMENT TRACKER
     <!-- ========== SECTION: USERS (users.js) ========== -->
     <div class="section" id="sec-users" style="display:none">
       <div class="top">
