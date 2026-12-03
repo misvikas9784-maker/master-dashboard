@@ -27,12 +27,18 @@ function payImpDate(v) {
 
 function payImportOpen() {
   payImpHead = []; payImpData = []; payImpMap = {}
+
+  // Upar koi ek pipeline chuni ho to dobara nahi puchhna
+  const pipeBox = payPipe === 'all'
+    ? `<div><label>Pipeline</label><select id="pi-pipe"><option value="">-- No pipeline --</option>${payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`
+    : `<div><label>Pipeline</label><input value="${esc(payPipeName(payPipe))}" disabled><input type="hidden" id="pi-pipe" value="${payPipe}"></div>`
+
   document.getElementById('pay-modalBody').innerHTML = `
     <h3>Billing Data Import (Excel / CSV)</h3>
     <p class="ins-note">File ki pehli row headings ho. Due date = <b>aaj (import ka din) + Credit Days</b>. Credit Days khali ho to file wali Due Date use hogi.</p>
     <div class="ins-grid2">
       <div><label>Credit Days</label><input id="pi-days" type="number" placeholder="jaise 30"></div>
-            <div><label>Pipeline</label><select id="pi-pipe"><option value="">-- No pipeline --</option>${payPipes.map(p => `<option value="${p.id}" ${p.id === payPipe ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      ${pipeBox}
       ${payIsAdmin() ? `<div><label>Assign To (sabhi rows)</label><select id="pi-assign">${payUserOptions('')}</select></div>` : ''}
     </div>
     <label>File chunein (.xlsx, .xls ya .csv)</label>
@@ -119,6 +125,7 @@ async function payImportRun() {
 
   const days = parseInt(document.getElementById('pi-days').value, 10) || null
   const asg = document.getElementById('pi-assign') ? (document.getElementById('pi-assign').value || null) : null
+  const pipe = (document.getElementById('pi-pipe') || {}).value || null
   const today = payToday()
 
   // duplicate: party + amount + invoice no
@@ -136,7 +143,7 @@ async function payImportRun() {
       party: r.party, amount: r.amount,
       received: r.status === 'paid' ? r.amount : 0,
       due_date: days ? payAddDays(today, days) : r.due_date,
-            credit_days: days, bill_date: today, pipeline_id: (document.getElementById('pi-pipe') || {}).value || null,
+      credit_days: days, bill_date: today, pipeline_id: pipe,
       invoice_no: r.invoice_no || null, status: r.status, mode: r.mode, note: r.note,
       paid_on: r.status === 'paid' ? today : null
     }
