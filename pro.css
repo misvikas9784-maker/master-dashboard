@@ -1,1 +1,216 @@
+/* ================= PRO THEME (sabse last load hota hai, sab override karta hai) ================= */
+:root {
+  --bg: #0b0d12;
+  --surface: #12151c;
+  --surface-2: #181c25;
+  --border: #232937;
+  --text: #e6e9ef;
+  --muted: #8b93a5;
+  --accent: #3b82f6;
+  --accent-dark: #2563eb;
+  --danger: #ef4444;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 20px 50px rgba(0,0,0,.6);
+}
 
+html { font-size: 14px; }
+body {
+  background: var(--bg) !important;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+h1, h2, h3, h4 { color: #fff; letter-spacing: -.1px; }
+h3 { font-size: 15px; font-weight: 600; }
+h4 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+
+/* ---------- Layout ---------- */
+#appBox { max-width: 1500px; padding: 0 24px 40px; }
+
+/* ---------- Top bar ---------- */
+.navbar {
+  position: sticky; top: 0; z-index: 30;
+  margin: 0 -24px 0; padding: 10px 24px; border-radius: 0;
+  background: #0f1218; border: 0; border-bottom: 1px solid var(--border);
+  box-shadow: none; backdrop-filter: none;
+}
+.brand { font-size: 15px; font-weight: 700; }
+.logo { width: 30px; height: 30px; border-radius: 8px; font-size: 14px; background: var(--accent-dark); box-shadow: none; }
+.madeby { color: var(--muted); font-weight: 500; }
+.avatar { width: 32px; height: 32px; font-size: 13px; background: var(--surface-2); color: #fff; border: 1px solid var(--border); }
+.uinfo b { font-size: 13px; }
+.uinfo small { font-size: 11px; }
+
+/* ---------- Section tabs (underline) ---------- */
+.tabs {
+  margin: 0 -24px 20px; padding: 0 24px; gap: 4px;
+  background: #0f1218; border-bottom: 1px solid var(--border);
+}
+.tab {
+  background: transparent !important; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; padding: 12px 16px; color: var(--muted) !important;
+  font-size: 13px; font-weight: 600;
+}
+.tab:hover { color: #fff !important; border-color: transparent; }
+.tab.active {
+  color: #fff !important; background: transparent !important;
+  border-bottom: 2px solid var(--accent) !important;
+}
+
+/* ---------- Page header (banner hataya) ---------- */
+.top {
+  background: none !important; border: 0 !important; box-shadow: none !important;
+  padding: 0 0 16px !important; margin: 0 0 18px !important; border-radius: 0 !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+.top h1, h1 { font-size: 20px; font-weight: 700; letter-spacing: -.2px; margin: 0; color: #fff; }
+.top small { color: var(--muted) !important; font-size: 12.5px; }
+.top .btn { padding: 8px 14px; box-shadow: none; }
+#sec-insurance .top, #sec-payment .top { padding: 0 0 16px !important; }
+#sec-insurance .top h1 { font-size: 20px; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  background: var(--accent-dark) !important; color: #fff !important;
+  border: 1px solid var(--accent-dark) !important; border-radius: 8px;
+  padding: 8px 14px; font-size: 13px; font-weight: 600; box-shadow: none !important;
+  transform: none !important; transition: background .12s, border-color .12s;
+}
+.btn:hover { background: #1d4ed8 !important; border-color: #1d4ed8 !important; }
+.btn.light, .top .btn.light {
+  background: var(--surface-2) !important; color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+}
+.btn.light:hover { background: #20263a !important; border-color: #3a4358 !important; }
+.btn.danger {
+  background: transparent !important; color: #f87171 !important; border: 1px solid #4a2326 !important;
+}
+.btn.danger:hover { background: #3a1a1d !important; border-color: #6b2a2f !important; }
+.btn.small { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+.top .btn:not(.light) { background: var(--accent-dark) !important; color: #fff !important; }
+
+/* ---------- Cards ---------- */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 18px; box-shadow: none;
+}
+#formBox, #fillBox, #respBox, .ins-form, .pay-form { border-top: 1px solid var(--border) !important; animation: none; }
+.card:has(table) { padding: 0; overflow-x: auto; }
+
+/* ---------- Tables ---------- */
+table { border-collapse: collapse; }
+th, td { padding: 10px 14px; font-size: 13px; }
+th {
+  background: var(--surface-2) !important; color: var(--muted) !important;
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px;
+  border-bottom: 1px solid var(--border); border-radius: 0 !important; white-space: nowrap;
+}
+td { border-bottom: 1px solid #1b202b; color: var(--text); vertical-align: middle; }
+td:first-child { font-weight: 600; color: #fff; }
+tbody tr:nth-child(even) { background: transparent !important; }
+tbody tr:hover { background: #151a24 !important; }
+tbody tr:last-child td { border-bottom: 0; }
+td:last-child { white-space: nowrap; }
+.pay-total td { background: var(--surface-2) !important; border-top: 1px solid var(--border); font-weight: 700; }
+#ins-body td, #pay-list td { padding: 11px 14px; }
+#ins-body th { padding: 10px 14px; }
+#ins-body td:last-child { min-width: 0; }
+#ins-body table { min-width: 900px; }
+.ins-sub { color: var(--muted) !important; font-size: 11.5px; }
+
+/* ---------- Inputs ---------- */
+label { font-size: 12px; font-weight: 600; color: var(--muted); }
+input, textarea, select {
+  background: #0d1016 !important; color: var(--text) !important;
+  border: 1px solid var(--border) !important; border-radius: 8px;
+  padding: 9px 11px; font-size: 13px; margin: 5px 0 12px; box-shadow: none !important;
+}
+select { height: 38px; }
+input:hover, textarea:hover, select:hover { border-color: #323a4d !important; }
+input:focus, textarea:focus, select:focus {
+  border-color: var(--accent) !important; box-shadow: 0 0 0 3px rgba(59,130,246,.18) !important;
+}
+.bar input, .ins-bar input, .pay-filters input, .pay-filters select, .ins-bar select { height: 38px; margin: 0; }
+
+/* ---------- Stat boxes ---------- */
+.pay-stats, .ins-stats { gap: 12px; margin-bottom: 16px; }
+.pay-stat, .ins-stat {
+  background: var(--surface) !important; border: 1px solid var(--border) !important;
+  border-top: 3px solid var(--accent) !important; border-left-width: 1px !important;
+  border-radius: 10px; padding: 14px 16px; transform: none !important; box-shadow: none !important;
+}
+.pay-stat span, .ins-stat span { font-size: 11px; color: var(--muted); letter-spacing: .6px; }
+.pay-stat b, .ins-stat b { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -.3px; }
+.pay-stat small { font-size: 11.5px; }
+.pay-stat.ok, .ins-stat.ok { border-top-color: #22c55e !important; }
+.pay-stat.warn { border-top-color: #f59e0b !important; }
+.pay-stat.bad, .ins-stat.bad { border-top-color: var(--danger) !important; }
+.pay-stat.active { border-color: var(--accent) !important; background: rgba(59,130,246,.07) !important; }
+.pay-stat.clickable:hover { background: #151a24 !important; }
+.ins-stat::after { content: none !important; }
+
+/* ---------- Toolbars / filters ---------- */
+.pay-bar, .ins-bar, .pay-filters { padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }
+.pay-tabs, .ins-tabs { gap: 4px; }
+.pay-tab, .ins-tab {
+  background: transparent !important; color: var(--muted) !important;
+  border: 1px solid transparent !important; border-radius: 8px; padding: 7px 14px;
+  font-size: 13px; font-weight: 600;
+}
+.pay-tab:hover, .ins-tab:hover { background: var(--surface-2) !important; color: #fff !important; }
+.pay-tab.active, .ins-tab.active {
+  background: rgba(59,130,246,.14) !important; color: #7db2ff !important;
+  border-color: rgba(59,130,246,.35) !important;
+}
+.pay-pipeWrap select { height: 36px; margin: 0; }
+.pay-chip {
+  background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 14px; font-size: 13px;
+}
+.pay-chip.active { background: rgba(59,130,246,.14) !important; color: #7db2ff !important; border-color: rgba(59,130,246,.45) !important; }
+
+/* ---------- Status badges ---------- */
+.pay-badge, .ins-badge, .badge {
+  padding: 2px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .1px;
+}
+
+/* ---------- Field rows (Forms builder) ---------- */
+.fieldRow { background: var(--surface-2) !important; border-radius: 8px; border-left-width: 3px; padding: 12px; animation: none; }
+.optWrap { background: #0d1016 !important; border-radius: 8px; }
+
+/* ---------- Popups ---------- */
+.popup-overlay, .ins-overlay { background: rgba(5,7,10,.7) !important; backdrop-filter: none; }
+.popup-card, .ins-modalCard {
+  background: var(--surface) !important; border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: var(--shadow-lg);
+}
+.ins-modalCard { border-top: 1px solid var(--border) !important; padding: 22px; }
+.ins-modalCard h3 { font-size: 17px; }
+.popup-card .btn { width: 100%; }
+.popup-icon { width: 52px; height: 52px; font-size: 26px; box-shadow: none !important; }
+#msg { border-radius: 8px; padding: 10px 14px; font-size: 13px; box-shadow: none; }
+
+/* ---------- Fill form (full page) ---------- */
+#fillBox { background: var(--bg) !important; }
+#fillBox h3 { font-size: 22px; }
+
+/* ---------- Login ---------- */
+#loginBox { background: #0b0d12 !important; }
+.login-card { background: var(--surface) !important; border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 32px 28px; }
+.login-logo { width: 48px; height: 48px; font-size: 22px; border-radius: 12px; background: var(--accent-dark) !important; box-shadow: none !important; }
+.login-card h2 { font-size: 22px; }
+.login-btn { padding: 11px; }
+
+/* ---------- Footer / scrollbar ---------- */
+.footer { color: var(--muted); font-size: 12px; margin-top: 24px; padding-top: 14px; }
+::-webkit-scrollbar-thumb { background: #262d3d; }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 760px) {
+  #appBox { padding: 0 12px 30px; }
+  .navbar, .tabs { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+  .navbar { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  th, td { padding: 9px 10px; }
+  .top { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
