@@ -1,4 +1,4 @@
-// ================= PAYMENT TRACKER (pipelines / follow-up / report / settings) =================
+// ================= PAYMENT TRACKER (pipelines / team auto-assign / transfer / follow-up / report) =================
 let payRows = [], payEntries = [], payUsers = [], payPipes = [], payAccess = []
 let payEditId = null, payView = 'bills', payPipe = 'all', payMe = null
 
@@ -35,13 +35,48 @@ function payState(r) {
 const payLabel = { paid: 'Paid', partial: 'Partial', pending: 'Pending', overdue: 'Overdue' }
 const payScope = () => payRows.filter(r => payPipe === 'all' || r.pipeline_id === payPipe)
 
-// ---------- users / pipelines ----------
+// ---------- users / pipelines / team ----------
 const payUserName = id => { const u = payUsers.find(x => x.id === id); return u ? (u.full_name || u.email) : '' }
 const payPipeName = id => { const p = payPipes.find(x => x.id === id); return p ? p.name : '-' }
-function payUserOptions(sel) {
-  return '<option value="">-- Koi nahi --</option>' +
+function payUserOptions(sel, first) {
+  return `<option value="">${first || '-- Koi nahi --'}</option>` +
     payUsers.map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.full_name || u.email)}</option>`).join('')
 }
+
+// pipeline ki team (jinko bills baante jayenge)
+function payTeam(pid) {
+  return payAccess.filter(a => a.pipeline_id === pid).map(a => a.user_id).filter(id => payUsers.some(u => u.id === id))
+}
+
+// n naye bills ke liye assignees: hamesha sabse kam unpaid bills wale ko agla bill
+function payPick(pid, n, exclude) {
+  const team = pid ? payTeam(pid).filter(u => !(exclude || []).includes(u)) : []
+  if (!team.length) return Array(n).fill(null)
+  const cnt = {}
+  team.forEach(u => {
+    cnt[u] = payRows.filter(r => r.pipeline_id === pid && r.assigned_to === u && payState(r) !== 'paid').length
+  })
+  const out = []
+  for (let i = 0; i < n; i++) {
+    let best = team[0]
+    team.forEach(u => { if (cnt[u] < cnt[best]) best = u })
+    cnt[best]++
+    out.push(best)
+  }
+  return out
+}
+
+async function payBulkUpdate(groups) {
+  for (const uid of Object.keys(groups)) {
+    const ids = groups[uid]
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await db.from('pay_payments').update({ assigned_to: uid }).in('id', ids.slice(i, i + 100))
+      if (error) return error
+    }
+  }
+  return null
+}
+
 function payFillSelects() {
   const opts = payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
   if (payPipe !== 'all' && !payPipes.find(p => p.id === payPipe)) payPipe = 'all'
@@ -54,7 +89,7 @@ function payFillSelects() {
   f.value = keep
   const s = document.getElementById('pay-assign')
   const k = s.value
-  s.innerHTML = payUserOptions(k)
+  s.innerHTML = payUserOptions(k, '-- Auto (pipeline team) --')
 }
 function payApplyRole() {
   const a = payIsAdmin()
@@ -117,6 +152,7 @@ function payClearForm() {
   document.getElementById('pay-mode').value = ''
   document.getElementById('pay-assign').value = ''
   document.getElementById('pay-pipeSel').value = payPipe !== 'all' ? payPipe : (payPipes[0] ? payPipes[0].id : '')
+  document.getElementById('pay-pipeSel').parentElement.style.display = payPipe === 'all' ? '' : 'none'
   payFormPipe()
 }
 function payFormPipe() {
@@ -127,6 +163,7 @@ function payFormPipe() {
 function payEdit(id) {
   const r = payRows.find(x => x.id === id); if (!r) return
   payEditId = id
+  document.getElementById('pay-pipeSel').parentElement.style.display = ''
   document.getElementById('pay-formTitle').textContent = 'Payment Edit Karein'
   document.getElementById('pay-pipeSel').value = r.pipeline_id || ''
   document.getElementById('pay-party').value = r.party || ''
@@ -144,27 +181,37 @@ async function paySave() {
   const party = document.getElementById('pay-party').value.trim()
   const amount = Number(document.getElementById('pay-amount').value)
   const received = Number(document.getElementById('pay-received').value) || 0
-  const days = parseInt(document.getElementById('pay-days').value, 10) || null
+  const pipe = document.getElementById('pay-pipeSel').value || null
+  const pl = payPipes.find(x => x.id === pipe)
+  const days = parseInt(document.getElementById('pay-days').value, 10) || (pl && pl.default_days) || null
   if (!party || !amount) { showPopup('Adhura form', 'Party ka naam aur amount likhein', true); return }
   if (received > amount) { showPopup('Galat amount', 'Received amount, total se zyada nahi ho sakta', true); return }
   let due = document.getElementById('pay-due').value || null
   if (!due && days) due = payAddDays(payToday(), days)
   const row = {
     party, amount, received, due_date: due, credit_days: days,
-    pipeline_id: document.getElementById('pay-pipeSel').value || null,
+    pipeline_id: pipe,
     status: received >= amount ? 'paid' : 'pending',
     mode: document.getElementById('pay-mode').value || null,
     note: document.getElementById('pay-note').value.trim() || null,
     paid_on: received >= amount ? payToday() : null
   }
-  if (payIsAdmin()) row.assigned_to = document.getElementById('pay-assign').value || null
+  // assign: admin chune to wahi, warna pipeline team me barabar; normal user ka bill usi ka
+  const sel = document.getElementById('pay-assign').value
+  if (payIsAdmin()) {
+    if (payEditId) { if (sel) row.assigned_to = sel }
+    else row.assigned_to = sel || payPick(pipe, 1)[0]
+  } else if (!payEditId) {
+    row.assigned_to = payMe
+  }
   const q = payEditId ? db.from('pay_payments').update(row).eq('id', payEditId) : db.from('pay_payments').insert([row])
   const { error } = await q
   if (error) { showPopup('Save nahi hua', error.message, true); return }
   const wasEdit = !!payEditId
   payEditId = null
   payToggle(false)
-  showPopup(wasEdit ? 'Payment update ho gaya' : 'Payment save ho gaya', party + ' · ' + payMoney(amount), false)
+  showPopup(wasEdit ? 'Payment update ho gaya' : 'Payment save ho gaya',
+    party + ' · ' + payMoney(amount) + (!wasEdit && row.assigned_to ? ' · ' + (payUserName(row.assigned_to) || 'assigned') : ''), false)
   payInit()
 }
 async function payAssign(id, uid) {
@@ -479,37 +526,80 @@ function payReportDownload() {
 
 // ================= SETTINGS (admin) =================
 function payRenderSettings() {
-  const box = document.getElementById('pay-pipeList')
-  if (!payIsAdmin()) { box.innerHTML = ''; return }
-  if (!payPipes.length) { box.innerHTML = '<div class="empty">Abhi koi pipeline nahi. Upar se banayein.</div>'; return }
-  const normal = payUsers.filter(u => u.role !== 'admin')
-  box.innerHTML = payPipes.map(p => {
+  const root = document.getElementById('pay-v-settings')
+  if (!payIsAdmin()) { root.innerHTML = ''; return }
+  const uLabel = u => esc(u.full_name || u.email) + (u.role === 'admin' ? ' (Admin)' : '')
+  const unpaidOf = id => payRows.filter(r => r.assigned_to === id && payState(r) !== 'paid').length
+  const pipeOpts = payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
+
+  const createCard = `
+    <div class="card" style="margin-bottom:18px">
+      <h3>Naya Pipeline Banayein</h3>
+      <div class="pay-grid">
+        <div><label>Pipeline ka naam *</label><input id="pay-newPipe" placeholder="jaise Insurance Dues"></div>
+        <div><label>Credit Days (default)</label><input id="pay-newDays" type="number" placeholder="jaise 30"></div>
+      </div>
+      <label>Team: is pipeline ke bills in users me barabar baante jayenge</label>
+      <div class="pay-access" style="margin-bottom:16px">${payUsers.length ? payUsers.map(u => `
+        <label class="chk"><input type="checkbox" class="pay-newTeam" value="${u.id}"> ${uLabel(u)}</label>`).join('')
+        : '<small class="ins-sub">Pehle Users tab se user banayein.</small>'}</div>
+      <button class="btn" onclick="payCreatePipe()">Create Pipeline</button>
+    </div>`
+
+  const transferCard = `
+    <div class="card" style="margin-bottom:18px">
+      <h3>Transfer Bills (koi user chhod gaya)</h3>
+      <p class="ins-note">Ek user ke bills kisi dusre user ko, ya pipeline ki team me barabar baant do.</p>
+      <div class="pay-grid">
+        <div><label>Kisse (From) *</label><select id="tr-from"><option value="">-- Select --</option>
+          ${payUsers.map(u => `<option value="${u.id}">${uLabel(u)} · ${unpaidOf(u.id)} unpaid</option>`).join('')}</select></div>
+        <div><label>Kisko (To) *</label><select id="tr-to"><option value="">-- Select --</option>
+          <option value="split">Pipeline team me barabar baant do</option>
+          ${payUsers.map(u => `<option value="${u.id}">${uLabel(u)}</option>`).join('')}</select></div>
+        <div><label>Pipeline</label><select id="tr-pipe"><option value="">Sabhi pipelines</option>${pipeOpts}</select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="tr-unpaid" checked> Sirf unpaid bills transfer karein</label>
+      <label class="chk"><input type="checkbox" id="tr-remove" checked> From user ko pipeline teams se hata do</label>
+      <button class="btn" onclick="payTransfer()">Transfer Karein</button>
+    </div>`
+
+  const cards = payPipes.length ? payPipes.map(p => {
     const n = payRows.filter(r => r.pipeline_id === p.id).length
+    const un = payRows.filter(r => r.pipeline_id === p.id && !r.assigned_to && payState(r) !== 'paid').length
     return `<div class="card pay-pipeCard">
       <div class="pay-pipeHead">
-        <div><b>${esc(p.name)}</b><br><small class="ins-sub">Default credit: ${p.default_days ? p.default_days + ' din' : '-'} · ${n} bills</small></div>
+        <div><b>${esc(p.name)}</b><br><small class="ins-sub">Credit: ${p.default_days ? p.default_days + ' din' : '-'} · ${n} bills · ${un} unassigned</small></div>
         <div>
           <button class="btn small light" onclick="payRenamePipe('${p.id}')">Rename</button>
           <button class="btn small light" onclick="payPipeDays('${p.id}')">Credit Days</button>
+          <button class="btn small light" onclick="payDistribute('${p.id}')">Unassigned baant do</button>
           <button class="btn small danger" onclick="payDeletePipe('${p.id}')">Delete</button>
         </div>
       </div>
-      <label>Access: ye users is pipeline ke bills dekh sakte hain (admin ko hamesha access hai)</label>
-      <div class="pay-access">${normal.length ? normal.map(u => `
-        <label class="chk"><input type="checkbox" ${payAccess.some(a => a.pipeline_id === p.id && a.user_id === u.id) ? 'checked' : ''}
-          onchange="payToggleAccess('${p.id}','${u.id}',this.checked)"> ${esc(u.full_name || u.email)}</label>`).join('')
-        : '<small class="ins-sub">Koi normal user nahi. Users tab se banayein.</small>'}</div>
+      <label>Team (naye bills in me barabar baante jayenge)</label>
+      <div class="pay-access">${payUsers.length ? payUsers.map(u => {
+        const mine = payRows.filter(r => r.pipeline_id === p.id && r.assigned_to === u.id && payState(r) !== 'paid').length
+        return `<label class="chk"><input type="checkbox" ${payAccess.some(a => a.pipeline_id === p.id && a.user_id === u.id) ? 'checked' : ''}
+          onchange="payToggleAccess('${p.id}','${u.id}',this.checked)"> ${uLabel(u)} <small class="ins-sub">(${mine} unpaid)</small></label>`
+      }).join('') : '<small class="ins-sub">Koi user nahi.</small>'}</div>
     </div>`
-  }).join('')
+  }).join('') : '<div class="empty">Abhi koi pipeline nahi. Upar se banayein.</div>'
+
+  root.innerHTML = createCard + transferCard + cards
 }
+
 async function payCreatePipe() {
   const name = document.getElementById('pay-newPipe').value.trim()
   const d = parseInt(document.getElementById('pay-newDays').value, 10) || null
+  const team = [...document.querySelectorAll('.pay-newTeam:checked')].map(x => x.value)
   if (!name) { showPopup('Adhura form', 'Pipeline ka naam likhein', true); return }
-  const { error } = await db.from('pay_pipelines').insert([{ name, default_days: d }])
+  const { data, error } = await db.from('pay_pipelines').insert([{ name, default_days: d }]).select().single()
   if (error) { showPopup('Pipeline nahi bani', error.message, true); return }
-  document.getElementById('pay-newPipe').value = ''; document.getElementById('pay-newDays').value = ''
-  showPopup('Pipeline ban gayi', name, false)
+  if (team.length) {
+    const { error: e2 } = await db.from('pay_pipeline_access').insert(team.map(u => ({ pipeline_id: data.id, user_id: u })))
+    if (e2) { showPopup('Pipeline bani, par team nahi judi', e2.message, true); payInit(); return }
+  }
+  showPopup('Pipeline ban gayi', name + (d ? ' · ' + d + ' din credit' : '') + ' · team: ' + team.length + ' user', false)
   payInit()
 }
 async function payRenamePipe(id) {
@@ -521,7 +611,7 @@ async function payRenamePipe(id) {
 }
 async function payPipeDays(id) {
   const p = payPipes.find(x => x.id === id)
-  const v = prompt('Default credit days (khali = koi nahi)', p.default_days || ''); if (v === null) return
+  const v = prompt('Credit days (khali = koi nahi)', p.default_days || ''); if (v === null) return
   const { error } = await db.from('pay_pipelines').update({ default_days: parseInt(v, 10) || null }).eq('id', id)
   if (error) { show('Error: ' + error.message, true); return }
   payInit()
@@ -540,5 +630,77 @@ async function payToggleAccess(pid, uid, on) {
   if (error) { show('Error: ' + error.message, true); payInit(); return }
   if (on) payAccess.push({ pipeline_id: pid, user_id: uid })
   else payAccess = payAccess.filter(a => !(a.pipeline_id === pid && a.user_id === uid))
-  show('Access update ho gaya', false)
+  show('Team update ho gayi', false)
+}
+
+// jin bills ka koi assignee nahi, unhe team me barabar baant do
+async function payDistribute(pid) {
+  const list = payRows.filter(r => r.pipeline_id === pid && !r.assigned_to && payState(r) !== 'paid')
+  if (!list.length) { showPopup('Koi bill nahi', 'Is pipeline me koi unassigned unpaid bill nahi hai', true); return }
+  if (!payTeam(pid).length) { showPopup('Team khali hai', 'Pehle is pipeline ki team me user chunein', true); return }
+  if (!confirm(list.length + ' bills team me barabar baante jayenge. Pakka?')) return
+  const picks = payPick(pid, list.length)
+  const groups = {}
+  list.forEach((r, i) => { (groups[picks[i]] = groups[picks[i]] || []).push(r.id) })
+  const err = await payBulkUpdate(groups)
+  if (err) { showPopup('Error', err.message, true); return }
+  const sum = Object.keys(groups).map(u => payUserName(u) + ': ' + groups[u].length).join(' · ')
+  showPopup('Bills baant diye', sum, false)
+  payInit()
+}
+
+// user chhod gaya: uske bills transfer
+async function payTransfer() {
+  const from = document.getElementById('tr-from').value
+  const to = document.getElementById('tr-to').value
+  const pipe = document.getElementById('tr-pipe').value
+  const onlyUnpaid = document.getElementById('tr-unpaid').checked
+  const removeTeam = document.getElementById('tr-remove').checked
+  if (!from || !to) { showPopup('Adhura form', 'From aur To dono chunein', true); return }
+  if (from === to) { showPopup('Galat choice', 'From aur To alag hone chahiye', true); return }
+
+  const list = payRows.filter(r => r.assigned_to === from && (!pipe || r.pipeline_id === pipe) && (!onlyUnpaid || payState(r) !== 'paid'))
+  if (!list.length && !removeTeam) { showPopup('Koi bill nahi', 'Is user ke koi bill nahi mile', true); return }
+  if (!confirm(payUserName(from) + ' ke ' + list.length + ' bills transfer honge. Pakka?')) return
+
+  const groups = {}
+  let skipped = 0
+  if (to === 'split') {
+    const cnt = {}
+    list.forEach(r => {
+      const team = payTeam(r.pipeline_id).filter(u => u !== from)
+      if (!team.length) { skipped++; return }
+      const k = u => r.pipeline_id + '|' + u
+      team.forEach(u => {
+        if (cnt[k(u)] === undefined)
+          cnt[k(u)] = payRows.filter(x => x.pipeline_id === r.pipeline_id && x.assigned_to === u && payState(x) !== 'paid').length
+      })
+      let best = team[0]
+      team.forEach(u => { if (cnt[k(u)] < cnt[k(best)]) best = u })
+      cnt[k(best)]++
+      ;(groups[best] = groups[best] || []).push(r.id)
+    })
+  } else if (list.length) {
+    groups[to] = list.map(r => r.id)
+  }
+
+  const err = await payBulkUpdate(groups)
+  if (err) { showPopup('Transfer nahi hua', err.message, true); return }
+
+  // specific user ko bills diye to us pipeline ki team me bhi jod do, taaki pipeline ka naam dikhe
+  if (to !== 'split') {
+    const pids = [...new Set(list.map(r => r.pipeline_id).filter(Boolean))]
+    if (pids.length) {
+      await db.from('pay_pipeline_access')
+        .upsert(pids.map(p => ({ pipeline_id: p, user_id: to })), { onConflict: 'pipeline_id,user_id', ignoreDuplicates: true })
+    }
+  }
+  if (removeTeam) await db.from('pay_pipeline_access').delete().eq('user_id', from)
+
+  const moved = Object.values(groups).reduce((s, a) => s + a.length, 0)
+  const detail = to === 'split'
+    ? Object.keys(groups).map(u => payUserName(u) + ': ' + groups[u].length).join(' · ')
+    : payUserName(to) + ' ko ' + moved + ' bills'
+  showPopup('Transfer ho gaya', detail + (skipped ? ` · ${skipped} bills skip (pipeline team khali)` : ''), false)
+  payInit()
 }
