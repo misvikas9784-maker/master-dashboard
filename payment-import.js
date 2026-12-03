@@ -25,22 +25,73 @@ function payImpDate(v) {
   return null
 }
 
+// chune hue users me n bills barabar baanto (sabse kam bills wale ko agla)
+function payPickFrom(users, pid, n) {
+  if (!users.length) return Array(n).fill(null)
+  const cnt = {}
+  users.forEach(u => {
+    cnt[u] = payRows.filter(r => r.assigned_to === u && (!pid || r.pipeline_id === pid) && payState(r) !== 'paid').length
+  })
+  const out = []
+  for (let i = 0; i < n; i++) {
+    let best = users[0]
+    users.forEach(u => { if (cnt[u] < cnt[best]) best = u })
+    cnt[best]++
+    out.push(best)
+  }
+  return out
+}
+
+const payImpChosen = () => [...document.querySelectorAll('.pi-user:checked')].map(x => x.value)
+
+// assign ka note: kitne users, har ek ko lagbhag kitne bills
+function payImpSel() {
+  const note = document.getElementById('pi-team')
+  if (!note) return
+  const n = payImpChosen().length
+  const rows = payImpData.length
+  if (!payIsAdmin()) { note.innerHTML = 'Ye saare bills aapke naam par honge.'; return }
+  if (!n) {
+    note.innerHTML = 'Koi user tick nahi: bills pipeline ki team me baante jayenge (team khali ho to unassigned rahenge).'
+    return
+  }
+  note.innerHTML = `<b>${n}</b> user chune hain` + (rows ? ` · har ek ko lagbhag <b>${Math.ceil(rows / n)}</b> bills` : '') + '.'
+}
+
+// pipeline chunne par credit days bharo aur us pipeline ki team ko tick karo
+function payImpPipe() {
+  const el = document.getElementById('pi-pipe')
+  const pid = el ? el.value : ''
+  const p = payPipes.find(x => x.id === pid)
+  document.getElementById('pi-days').value = p && p.default_days ? p.default_days : ''
+  const team = pid ? payTeam(pid) : []
+  document.querySelectorAll('.pi-user').forEach(c => { c.checked = team.includes(c.value) })
+  payImpSel()
+}
+
 function payImportOpen() {
   payImpHead = []; payImpData = []; payImpMap = {}
 
-  // Upar koi ek pipeline chuni ho to dobara nahi puchhna
   const pipeBox = payPipe === 'all'
-    ? `<div><label>Pipeline</label><select id="pi-pipe"><option value="">-- No pipeline --</option>${payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`
+    ? `<div><label>Pipeline</label><select id="pi-pipe" onchange="payImpPipe()"><option value="">-- No pipeline --</option>${payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></div>`
     : `<div><label>Pipeline</label><input value="${esc(payPipeName(payPipe))}" disabled><input type="hidden" id="pi-pipe" value="${payPipe}"></div>`
+
+  const assignBox = payIsAdmin() ? `
+    <label>Assign To (ek ya zyada users chunein, bills barabar baantenge)</label>
+    <div class="pay-access" style="max-height:140px;overflow:auto;margin:6px 0 4px">
+      ${payUsers.length ? payUsers.map(u => `<label class="chk"><input type="checkbox" class="pi-user" value="${u.id}" onchange="payImpSel()"> ${esc(u.full_name || u.email)}${u.role === 'admin' ? ' (Admin)' : ''}</label>`).join('')
+        : '<small class="ins-sub">Koi user nahi. Users tab se banayein.</small>'}
+    </div>` : ''
 
   document.getElementById('pay-modalBody').innerHTML = `
     <h3>Billing Data Import (Excel / CSV)</h3>
-    <p class="ins-note">File ki pehli row headings ho. Due date = <b>aaj (import ka din) + Credit Days</b>. Credit Days khali ho to file wali Due Date use hogi.</p>
+    <p class="ins-note">File ki pehli row headings ho. Due date = <b>aaj (import ka din) + Credit Days</b>. Credit Days pipeline se apne aap aate hain.</p>
     <div class="ins-grid2">
-      <div><label>Credit Days</label><input id="pi-days" type="number" placeholder="jaise 30"></div>
       ${pipeBox}
-      ${payIsAdmin() ? `<div><label>Assign To (sabhi rows)</label><select id="pi-assign">${payUserOptions('')}</select></div>` : ''}
+      <div><label>Credit Days</label><input id="pi-days" type="number" placeholder="jaise 30"></div>
     </div>
+    ${assignBox}
+    <div id="pi-team" class="ins-note"></div>
     <label>File chunein (.xlsx, .xls ya .csv)</label>
     <input type="file" id="pay-file" accept=".xlsx,.xls,.csv" onchange="payImportFile(this)">
     <div id="pay-map"></div>
@@ -48,6 +99,7 @@ function payImportOpen() {
     <button class="btn" id="pay-run" onclick="payImportRun()" style="display:none">Import Karein</button>
     <button class="btn light" onclick="payModalClose()">Close</button>`
   document.getElementById('pay-modal').style.display = 'flex'
+  payImpPipe()
 }
 
 function payImportFile(input) {
@@ -83,6 +135,7 @@ function payImportFile(input) {
             </select></div>`).join('')}
         </div>`
       payImportPreview()
+      payImpSel()
     } catch (err) {
       prev.innerHTML = '<span class="ins-red">File padh nahi payi: ' + esc(err.message) + '</span>'
     }
@@ -123,9 +176,10 @@ async function payImportRun() {
   const prev = document.getElementById('pay-prev')
   btn.disabled = true; btn.textContent = 'Import ho raha hai...'
 
-  const days = parseInt(document.getElementById('pi-days').value, 10) || null
-  const asg = document.getElementById('pi-assign') ? (document.getElementById('pi-assign').value || null) : null
   const pipe = (document.getElementById('pi-pipe') || {}).value || null
+  const pl = payPipes.find(x => x.id === pipe)
+  const days = parseInt(document.getElementById('pi-days').value, 10) || (pl && pl.default_days) || null
+  const chosen = payImpChosen()
   const today = payToday()
 
   // duplicate: party + amount + invoice no
@@ -139,16 +193,14 @@ async function payImportRun() {
     const k = key(r)
     if (exist.has(k) || seen.has(k)) { dup++; return }
     seen.add(k)
-    const row = {
+    fresh.push({
       party: r.party, amount: r.amount,
       received: r.status === 'paid' ? r.amount : 0,
       due_date: days ? payAddDays(today, days) : r.due_date,
       credit_days: days, bill_date: today, pipeline_id: pipe,
       invoice_no: r.invoice_no || null, status: r.status, mode: r.mode, note: r.note,
       paid_on: r.status === 'paid' ? today : null
-    }
-    if (asg) row.assigned_to = asg
-    fresh.push(row)
+    })
   })
 
   if (!fresh.length) {
@@ -156,13 +208,27 @@ async function payImportRun() {
     prev.innerHTML = '<span class="ins-red">Koi nayi row nahi (sab duplicate hain).</span>'
     return
   }
+
+  // assign: chune hue users me barabar; koi nahi chuna to pipeline team; normal user ke sab bills usi ke
+  if (payIsAdmin()) {
+    const picks = chosen.length ? payPickFrom(chosen, pipe, fresh.length) : payPick(pipe, fresh.length)
+    fresh.forEach((r, i) => { if (picks[i]) r.assigned_to = picks[i] })
+  } else {
+    fresh.forEach(r => { r.assigned_to = payMe })
+  }
+
   const { error } = await db.from('pay_payments').insert(fresh)
   if (error) {
     btn.disabled = false; btn.textContent = 'Import Karein'
     prev.innerHTML = '<span class="ins-red">Error: ' + esc(error.message) + '</span>'
     return
   }
+
+  const tally = {}
+  fresh.forEach(r => { if (r.assigned_to) tally[r.assigned_to] = (tally[r.assigned_to] || 0) + 1 })
+  const split = Object.keys(tally).map(u => (payUserName(u) || 'User') + ': ' + tally[u]).join(' · ')
   payModalClose()
-  showPopup('Import ho gaya', `${fresh.length} bills judi, ${dup} duplicate skip hui.` + (days ? ` Due date: aaj + ${days} din.` : ''), false)
+  showPopup('Import ho gaya',
+    `${fresh.length} bills judi, ${dup} duplicate skip hui.` + (days ? ` Due: aaj + ${days} din.` : '') + (split ? ' ' + split : ''), false)
   payInit()
 }
