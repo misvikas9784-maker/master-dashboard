@@ -1,5 +1,5 @@
 // ================= INSURANCE RENEWALS =================
-// Naam "ins" se, HTML id "ins-" se, tables "ins_" se.
+// Names start with "ins", HTML ids with "ins-", tables with "ins_".
 
 let insCustomers = [], insLeads = [], insFollows = []
 let insView = 'follow'
@@ -9,14 +9,14 @@ appInit.push(() => insInit())
 sectionReset.push(() => insModalClose())
 
 const insStepLabel = {
-  0: 'Next Follow-up (Manual)',
-  60: '60 days · Follow-up 1',
-  30: '30 days · Follow-up 2',
-  4: '4 days · Final Follow-up'
+  0: 'Next Follow-up (custom)',
+  60: '60 days before · Follow-up 1',
+  30: '30 days before · Follow-up 2',
+  4: '4 days before · Final Follow-up'
 }
 const insLostReasons = [
-  'Price Was Too High', 'Purchased from Another Company', 'Vehicle Sold',
-'Customer Unreachable', 'Dissatisfied with Claim', 'Arranged Independently / Through an Agent', 'Other'
+  'Price too high', 'Bought from another company', 'Vehicle sold',
+  'Customer not reachable', 'Unhappy with claim', 'Renewed on their own / via agent', 'Other'
 ]
 
 // ---------- helpers ----------
@@ -40,9 +40,9 @@ function insVal(id) { return document.getElementById(id).value.trim() }
 function insLeft(d) {
   if (!d) return '-'
   const n = insDiff(d)
-  if (n < 0) return `<span class="ins-red">${-n} Expired</span>`
-  if (n === 0) return '<span class="ins-amber">Today expiry</span>'
-  return n + ' Remaining Days'
+  if (n < 0) return `<span class="ins-red">Expired ${-n} day${-n === 1 ? '' : 's'} ago</span>`
+  if (n === 0) return '<span class="ins-amber">Expires today</span>'
+  return n + ' day' + (n === 1 ? '' : 's') + ' left'
 }
 
 // ---------- load ----------
@@ -57,7 +57,7 @@ async function insInit() {
   const err = c.error || l.error || f.error
   if (err) {
     body.innerHTML = '<div class="empty">Error: ' + esc(err.message) +
-      '<br>Pehle Supabase me Insurance ka SQL chalayein.</div>'
+      '<br>Please run the Insurance SQL in Supabase first.</div>'
     return
   }
   insCustomers = c.data; insLeads = l.data; insFollows = f.data
@@ -85,7 +85,7 @@ function insRenderStats() {
   const due = insDueRows().filter(x => insDiff(x.f.due_date) <= 0).length
   const cnt = s => insLeads.filter(l => l.status === s).length
   document.getElementById('ins-stats').innerHTML = `
-    <div class="ins-stat bad"><span>Today Follow-up</span><b>${due}</b></div>
+    <div class="ins-stat bad"><span>Due Today / Overdue</span><b>${due}</b></div>
     <div class="ins-stat"><span>Open Leads</span><b>${cnt('open')}</b></div>
     <div class="ins-stat ok"><span>Won</span><b>${cnt('won')}</b></div>
     <div class="ins-stat bad"><span>Lost</span><b>${cnt('lost')}</b></div>
@@ -103,15 +103,15 @@ function insRenderFollow() {
   const term = insVal('ins-search').toLowerCase()
   const rows = insDueRows().filter(x => insMatch(x.l, term))
   const body = document.getElementById('ins-body')
-  if (!rows.length) { body.innerHTML = '<div class="empty">Koi pending follow-up nahi.</div>'; return }
+  if (!rows.length) { body.innerHTML = '<div class="empty">No pending follow-ups.</div>'; return }
   body.innerHTML = `<table>
     <thead><tr><th>Customer</th><th>Vehicle</th><th>Expiry</th><th>Follow-up</th><th>Due</th><th>Action</th></tr></thead>
     <tbody>${rows.map(({ f, l }) => {
       const c = l.customer || {}
       const n = insDiff(f.due_date)
-      const badge = n < 0 ? `<span class="ins-badge overdue">${-n} din late</span>`
+      const badge = n < 0 ? `<span class="ins-badge overdue">${-n} day${-n === 1 ? '' : 's'} late</span>`
         : n === 0 ? '<span class="ins-badge today">Today</span>'
-        : `<span class="ins-badge up">${n} Days Later</span>`
+        : `<span class="ins-badge up">In ${n} day${n === 1 ? '' : 's'}</span>`
       return `<tr>
         <td>${esc(c.name)}<br><small class="ins-sub">${esc(c.mobile)}</small></td>
         <td>${esc(l.vehicle_no || '-')}<br><small class="ins-sub">${esc(l.vehicle_model || '')}</small></td>
@@ -135,7 +135,7 @@ function insLeadsFiltered() {
 function insRenderLeads() {
   const rows = insLeadsFiltered()
   const body = document.getElementById('ins-body')
-  if (!rows.length) { body.innerHTML = '<div class="empty">Koi lead nahi mila.</div>'; return }
+  if (!rows.length) { body.innerHTML = '<div class="empty">No leads found.</div>'; return }
   body.innerHTML = `<table>
     <thead><tr><th>Customer</th><th>Vehicle</th><th>Expiry</th><th>Status</th><th>Cycle</th><th>Action</th></tr></thead>
     <tbody>${rows.map(l => {
@@ -146,7 +146,7 @@ function insRenderLeads() {
         <button class="btn small danger" onclick="insLost('${l.id}')">Lost</button>`
       if (l.status === 'awaiting') act = `<button class="btn small" onclick="insAwait('${l.id}')">Update Expiry</button>`
       const extra = l.status === 'lost' && l.lost_reason ? `<br><small class="ins-sub">${esc(l.lost_reason)}</small>`
-        : l.status === 'awaiting' && l.future_contact ? `<br><small class="ins-sub">Contact: ${insFmt(l.future_contact)}</small>` : ''
+        : l.status === 'awaiting' && l.future_contact ? `<br><small class="ins-sub">Contact on: ${insFmt(l.future_contact)}</small>` : ''
       return `<tr>
         <td>${esc(c.name)}<br><small class="ins-sub">${esc(c.mobile)}</small></td>
         <td>${esc(l.vehicle_no || '-')}<br><small class="ins-sub">${esc(l.vehicle_model || '')}</small></td>
@@ -161,9 +161,9 @@ function insRenderCustomers() {
   const term = insVal('ins-search').toLowerCase()
   const rows = insCustomers.filter(c => !term || (c.name + ' ' + c.mobile).toLowerCase().includes(term))
   const body = document.getElementById('ins-body')
-  if (!rows.length) { body.innerHTML = '<div class="empty">Koi customer nahi.</div>'; return }
+  if (!rows.length) { body.innerHTML = '<div class="empty">No customers found.</div>'; return }
   body.innerHTML = `<table>
-    <thead><tr><th>Naam</th><th>Mobile</th><th>Email</th><th>Vehicles</th><th>Leads</th><th>Action</th></tr></thead>
+    <thead><tr><th>Name</th><th>Mobile</th><th>Email</th><th>Vehicles</th><th>Leads</th><th>Action</th></tr></thead>
     <tbody>${rows.map(c => {
       const ls = insLeads.filter(l => l.customer_id === c.id)
       const veh = [...new Set(ls.map(l => l.vehicle_no).filter(Boolean))].join(', ') || '-'
@@ -193,7 +193,7 @@ function insLookup() {
   insFound = null
   if (m.length < 10) { hint.innerHTML = ''; return }
   const c = insCustomers.find(x => x.mobile === m)
-  if (!c) { hint.innerHTML = '<span class="ins-new">Naya customer. Details bharein.</span>'; return }
+  if (!c) { hint.innerHTML = '<span class="ins-new">New customer. Please fill in the details.</span>'; return }
   insFound = c
   const set = (id, v) => { const el = document.getElementById(id); if (!el.value) el.value = v || '' }
   document.getElementById('ins-name').value = c.name
@@ -201,7 +201,7 @@ function insLookup() {
   const ls = insLeads.filter(l => l.customer_id === c.id)
   const last = ls[0]
   if (last) { set('ins-vehno', last.vehicle_no); set('ins-vehmodel', last.vehicle_model); set('ins-insurer', last.insurer) }
-  hint.innerHTML = `<span class="ins-old">Purana customer: ${esc(c.name)} · ${ls.length} purane lead. Data bhar diya gaya.</span>`
+  hint.innerHTML = `<span class="ins-old">Existing customer: ${esc(c.name)} · ${ls.length} previous lead${ls.length === 1 ? '' : 's'}. Details have been filled in.</span>`
 }
 
 async function insGenFollowups(leadId, expiry) {
@@ -218,7 +218,7 @@ async function insSaveLead() {
   const vehicle_no = insVal('ins-vehno').toUpperCase()
   const expiry = document.getElementById('ins-expiry').value
   if (mobile.length !== 10 || !name || !vehicle_no || !expiry) {
-    showPopup('Adhura form', 'Mobile (10 digit), naam, vehicle number aur expiry date zaroori hain', true); return
+    showPopup('Incomplete form', 'Mobile (10 digits), name, vehicle number and expiry date are required', true); return
   }
   let cid
   if (insFound) {
@@ -226,18 +226,18 @@ async function insSaveLead() {
   } else {
     const { data, error } = await db.from('ins_customers')
       .insert([{ name, mobile, email: insVal('ins-email') || null }]).select().single()
-    if (error) { showPopup('Customer save nahi hua', error.message, true); return }
+    if (error) { showPopup('Could not save customer', error.message, true); return }
     cid = data.id
   }
   const { data: lead, error } = await db.from('ins_leads').insert([{
     customer_id: cid, vehicle_no, vehicle_model: insVal('ins-vehmodel') || null,
     insurer: insVal('ins-insurer') || null, policy_expiry: expiry, status: 'open', cycle_no: 1
   }]).select().single()
-  if (error) { showPopup('Lead save nahi hua', error.message, true); return }
+  if (error) { showPopup('Could not save lead', error.message, true); return }
   const { error: e2 } = await insGenFollowups(lead.id, expiry)
-  if (e2) { showPopup('Follow-up nahi bane', e2.message, true); return }
+  if (e2) { showPopup('Could not create follow-ups', e2.message, true); return }
   insToggleForm(false)
-  showPopup('Lead save ho gaya', name + ' ke follow-ups ban gaye.', false)
+  showPopup('Lead saved', 'Follow-ups have been created for ' + name + '.', false)
   insView = 'follow'
   insInit()
 }
@@ -260,9 +260,9 @@ function insFollowDone(id) {
   const c = l.customer || {}
   insModal(`
     <h3>Follow-up Done: ${esc(c.name)}</h3>
-    <label>Kya baat hui?</label>
-    <textarea id="im-fnote" rows="3" placeholder="optional"></textarea>
-    <label class="chk"><input type="checkbox" id="im-nextchk" checked onchange="document.getElementById('im-nextbox').style.display=this.checked?'':'none'"> Agla follow-up set karein</label>
+    <label>What was discussed?</label>
+    <textarea id="im-fnote" rows="3" placeholder="Optional"></textarea>
+    <label class="chk"><input type="checkbox" id="im-nextchk" checked onchange="document.getElementById('im-nextbox').style.display=this.checked?'':'none'"> Schedule the next follow-up</label>
     <div id="im-nextbox" class="ins-grid2">
       <div><label>Next Follow-up Date *</label><input id="im-ndate" type="date" value="${insAddDays(insToday(), 1)}"></div>
       <div><label>Time *</label><input id="im-ntime" type="time" value="10:00"></div>
@@ -276,19 +276,19 @@ async function insFollowDoneSave(id) {
   const wantNext = document.getElementById('im-nextchk').checked
   const nd = document.getElementById('im-ndate').value
   const nt = document.getElementById('im-ntime').value
-  if (wantNext && (!nd || !nt)) { showPopup('Adhura form', 'Next follow-up ki date aur time dono likhein', true); return }
+  if (wantNext && (!nd || !nt)) { showPopup('Incomplete form', 'Enter both the date and time of the next follow-up', true); return }
   const { error } = await db.from('ins_followups').update({
     status: 'done', note: insVal('im-fnote') || null, done_at: new Date().toISOString()
   }).eq('id', id)
-  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  if (error) { showPopup('Could not save', error.message, true); return }
   if (wantNext) {
     const { error: e2 } = await db.from('ins_followups').insert([{
       lead_id: f.lead_id, step: 0, due_date: nd, due_time: nt
     }])
-    if (e2) { showPopup('Next follow-up nahi bana', e2.message, true); return }
+    if (e2) { showPopup('Could not create next follow-up', e2.message, true); return }
   }
   insModalClose()
-  showPopup('Follow-up save ho gaya', wantNext ? 'Agla follow-up: ' + insFmt(nd) + ' ' + insTime(nt) : '', false)
+  showPopup('Follow-up saved', wantNext ? 'Next follow-up: ' + insFmt(nd) + ' ' + insTime(nt) : '', false)
   insInit()
 }
 
@@ -301,8 +301,8 @@ function insNextFu(leadId) {
       <div><label>Date *</label><input id="im-ndate" type="date" value="${insAddDays(insToday(), 1)}"></div>
       <div><label>Time *</label><input id="im-ntime" type="time" value="10:00"></div>
     </div>
-    <label>Remark</label>
-    <input id="im-nnote" placeholder="optional">
+    <label>Note (what to discuss)</label>
+    <input id="im-nnote" placeholder="Optional">
     <button class="btn" onclick="insNextFuSave('${leadId}')">Save Follow-up</button>
     <button class="btn light" onclick="insModalClose()">Cancel</button>`)
 }
@@ -310,13 +310,13 @@ function insNextFu(leadId) {
 async function insNextFuSave(leadId) {
   const nd = document.getElementById('im-ndate').value
   const nt = document.getElementById('im-ntime').value
-  if (!nd || !nt) { showPopup('Adhura form', 'Date aur time dono likhein', true); return }
+  if (!nd || !nt) { showPopup('Incomplete form', 'Enter both date and time', true); return }
   const { error } = await db.from('ins_followups').insert([{
     lead_id: leadId, step: 0, due_date: nd, due_time: nt, note: insVal('im-nnote') || null
   }])
-  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  if (error) { showPopup('Could not save', error.message, true); return }
   insModalClose()
-  showPopup('Follow-up set ho gaya', insFmt(nd) + ' ' + insTime(nt), false)
+  showPopup('Follow-up scheduled', insFmt(nd) + ' ' + insTime(nt), false)
   insInit()
 }
 
@@ -341,10 +341,10 @@ function insWon(id) {
   const c = l.customer || {}
   insModal(`
     <h3>Won: ${esc(c.name)} · ${esc(l.vehicle_no || '')}</h3>
-    <p class="ins-note">Nayi policy ki details save karein. Agle saal ka renewal cycle apne aap ban jayega.</p>
+    <p class="ins-note">Save the new policy details. The renewal cycle for next year will be created automatically.</p>
     <div class="ins-grid2">
       <div><label>Policy Number *</label><input id="im-pno"></div>
-      <div><label>Insurance Company Name *</label><input id="im-ins"></div>
+      <div><label>Insurer / Company *</label><input id="im-ins"></div>
       <div><label>Premium (₹)</label><input id="im-prem" type="number"></div>
       <div><label>Policy Start Date</label><input id="im-start" type="date" value="${insToday()}"></div>
       <div><label>New Policy Expiry Date *</label><input id="im-exp" type="date" value="${insAddDays(l.policy_expiry || insToday(), 365)}"></div>
@@ -356,19 +356,19 @@ function insWon(id) {
 async function insWonSave(id) {
   const l = insLead(id)
   const policy_no = insVal('im-pno'), insurer = insVal('im-ins'), expiry = document.getElementById('im-exp').value
-  if (!policy_no || !insurer || !expiry) { showPopup('Adhura form', 'Policy no, insurer aur expiry date zaroori hain', true); return }
+  if (!policy_no || !insurer || !expiry) { showPopup('Incomplete form', 'Policy number, insurer and expiry date are required', true); return }
   const { error } = await db.from('ins_policies').insert([{
     customer_id: l.customer_id, lead_id: id, kind: 'new', policy_no, insurer,
     premium: Number(document.getElementById('im-prem').value) || null,
     start_date: document.getElementById('im-start').value || null, expiry_date: expiry
   }])
-  if (error) { showPopup('Policy save nahi hui', error.message, true); return }
+  if (error) { showPopup('Could not save policy', error.message, true); return }
   await db.from('ins_leads').update({ status: 'won', closed_at: new Date().toISOString() }).eq('id', id)
   await insSkipPending(id)
   const r = await insNextCycle(l, expiry, insurer)
   insModalClose()
-  if (r && r.error) { showPopup('Agla cycle nahi bana', r.error.message, true); insInit(); return }
-  showPopup('Won! Policy save ho gayi', 'Agle saal ka renewal cycle ban gaya.', false)
+  if (r && r.error) { showPopup('Could not create next cycle', r.error.message, true); insInit(); return }
+  showPopup('Won! Policy saved', 'The renewal cycle for next year has been created.', false)
   insInit()
 }
 
@@ -381,15 +381,15 @@ function insLost(id) {
     <div class="ins-grid2">
       <div><label>Lost Reason *</label>
         <select id="im-reason">${insLostReasons.map(r => `<option>${esc(r)}</option>`).join('')}</select></div>
-      <div><label>Note</label><input id="im-lnote" placeholder="optional"></div>
-      <div><label>Next policy expiry pata hai?</label>
+      <div><label>Note</label><input id="im-lnote" placeholder="Optional"></div>
+      <div><label>Is the next policy expiry known?</label>
         <select id="im-known" onchange="insLostToggle()">
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
+          <option value="yes">Yes, it is known</option>
+          <option value="no">No, not known</option>
         </select></div>
     </div>
     <div id="im-yes" class="ins-grid2">
-      <div><label>Insurance Company Name *</label><input id="im-oins"></div>
+      <div><label>Other Company *</label><input id="im-oins"></div>
       <div><label>Policy Number</label><input id="im-opno"></div>
       <div><label>Policy Expiry Date *</label><input id="im-oexp" type="date" value="${insAddDays(insToday(), 365)}"></div>
     </div>
@@ -412,11 +412,11 @@ async function insLostSave(id) {
   const note = insVal('im-lnote')
   const reason = document.getElementById('im-reason').value + (note ? ' - ' + note : '')
   const oins = known ? insVal('im-oins') : '', oexp = known ? document.getElementById('im-oexp').value : ''
-  if (known && (!oins || !oexp)) { showPopup('Adhura form', 'Dusri company aur expiry date likhein', true); return }
+  if (known && (!oins || !oexp)) { showPopup('Incomplete form', 'Enter the other company and the expiry date', true); return }
 
   const { error } = await db.from('ins_leads')
     .update({ status: 'lost', lost_reason: reason, closed_at: new Date().toISOString() }).eq('id', id)
-  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  if (error) { showPopup('Could not save', error.message, true); return }
   await insSkipPending(id)
 
   let r
@@ -435,34 +435,34 @@ async function insLostSave(id) {
     }])
   }
   insModalClose()
-  if (r && r.error) { showPopup('Agla step nahi bana', r.error.message, true); insInit(); return }
-  showPopup('Lost save ho gaya', known ? 'Agla renewal cycle ban gaya.' : 'Customer Awaiting me rakha gaya.', false)
+  if (r && r.error) { showPopup('Could not create next step', r.error.message, true); insInit(); return }
+  showPopup('Lost saved', known ? 'The next renewal cycle has been created.' : 'The customer has been moved to Awaiting.', false)
   insInit()
 }
 
-// ---------- AWAITING -> expiry mila ----------
+// ---------- AWAITING -> expiry received ----------
 function insAwait(id) {
   const l = insLead(id); if (!l) return
   const c = l.customer || {}
   insModal(`
-    <h3>Expiry Update: ${esc(c.name)} · ${esc(l.vehicle_no || '')}</h3>
+    <h3>Update Expiry: ${esc(c.name)} · ${esc(l.vehicle_no || '')}</h3>
     <div class="ins-grid2">
       <div><label>Policy Expiry Date *</label><input id="im-aexp" type="date"></div>
-      <div><label>Current Insurance Company Name</label><input id="im-ains"></div>
+      <div><label>Current Insurer</label><input id="im-ains"></div>
     </div>
-    <button class="btn" onclick="insAwaitSave('${id}')">Save & Cycle Shuru Karein</button>
+    <button class="btn" onclick="insAwaitSave('${id}')">Save & Start Cycle</button>
     <button class="btn light" onclick="insModalClose()">Cancel</button>`)
 }
 
 async function insAwaitSave(id) {
   const expiry = document.getElementById('im-aexp').value
-  if (!expiry) { showPopup('Adhura form', 'Expiry date likhein', true); return }
+  if (!expiry) { showPopup('Incomplete form', 'Enter the expiry date', true); return }
   const { error } = await db.from('ins_leads')
     .update({ policy_expiry: expiry, insurer: insVal('im-ains') || null, status: 'open' }).eq('id', id)
-  if (error) { showPopup('Save nahi hua', error.message, true); return }
+  if (error) { showPopup('Could not save', error.message, true); return }
   await insGenFollowups(id, expiry)
   insModalClose()
-  showPopup('Cycle shuru ho gaya', 'Follow-ups ban gaye.', false)
+  showPopup('Cycle started', 'Follow-ups have been created.', false)
   insView = 'follow'
   insInit()
 }
@@ -478,16 +478,16 @@ function insHistory(cid) {
       <tbody>${ls.length ? ls.map(l => `<tr>
         <td>#${l.cycle_no || 1}</td><td>${esc(l.vehicle_no || '-')}</td><td>${insFmt(l.policy_expiry)}</td>
         <td><span class="ins-badge ${l.status}">${esc(l.status)}</span></td><td>${esc(l.lost_reason || '-')}</td></tr>`).join('')
-        : '<tr><td colspan="5">Koi lead nahi</td></tr>'}</tbody></table></div>
+        : '<tr><td colspan="5">No leads</td></tr>'}</tbody></table></div>
     <button class="btn light" onclick="insModalClose()">Close</button>`)
 }
 
 // ---------- CSV ----------
 function insDownload() {
   const rows = insLeadsFiltered()
-  if (!rows.length) { show('Download ke liye koi lead nahi', true); return }
+  if (!rows.length) { show('There are no leads to download', true); return }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'
-  const lines = [['Naam', 'Mobile', 'Vehicle No', 'Model', 'Insurer', 'Expiry', 'Status', 'Cycle', 'Lost Reason'].map(q).join(',')]
+  const lines = [['Name', 'Mobile', 'Vehicle No', 'Model', 'Insurer', 'Expiry', 'Status', 'Cycle', 'Lost Reason'].map(q).join(',')]
   rows.forEach(l => {
     const c = l.customer || {}
     lines.push([c.name, c.mobile, l.vehicle_no, l.vehicle_model, l.insurer, l.policy_expiry, l.status, l.cycle_no, l.lost_reason]
