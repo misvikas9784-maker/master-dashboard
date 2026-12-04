@@ -1,12 +1,12 @@
-// ================= COMMON (sabhi sections ke liye) =================
+// ================= COMMON (shared by all sections) =================
 const db = supabase.createClient(
   'https://myfaocuplaflovivvbuc.supabase.co',
   'sb_publishable_c-MxAmulbj5IzjxWcJRpFA_j6pNQe03'
 )
 
-// Har section apne functions yahan register karta hai:
-const appInit = []        // login ke baad chalne wale functions
-const sectionReset = []   // tab badalne par chalne wale functions
+// Each section registers its functions here:
+const appInit = []        // run after login
+const sectionReset = []   // run when the tab changes
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c =>
@@ -39,13 +39,13 @@ async function doLogin() {
   const msg = document.getElementById('loginMsg')
   const btn = document.getElementById('loginBtn')
   msg.textContent = ''
-  if (!email || !password) { msg.textContent = 'Email aur password dono likhein'; return }
+  if (!email || !password) { msg.textContent = 'Please enter both email and password'; return }
   btn.disabled = true
   btn.textContent = 'Logging in...'
   const { error } = await db.auth.signInWithPassword({ email, password })
   btn.disabled = false
   btn.textContent = 'Login'
-  if (error) { msg.textContent = 'Login fail: ' + error.message; return }
+  if (error) { msg.textContent = 'Login failed: ' + error.message; return }
   showApp()
 }
 
@@ -91,7 +91,7 @@ function showApp() {
   document.getElementById('appBox').style.display = 'block'
   showSection('forms')
   showUser()
-  // Har section ka apna init, ek fail ho to baaki chalte rahenge
+  // Each section runs its own init; one failure will not stop the others
   appInit.forEach(fn => { try { fn() } catch (e) { console.error(e) } })
 }
 
@@ -99,18 +99,19 @@ async function checkSession() {
   const { data } = await db.auth.getSession()
   if (data.session) showApp()
 }
+
 // ---------- Forgot / Reset Password ----------
 async function forgotPassword() {
   const email = document.getElementById('loginEmail').value.trim()
   const msg = document.getElementById('loginMsg')
-  if (!email) { msg.style.color = '#f87171'; msg.textContent = 'Pehle upar apna email likhein, phir "Password bhool gaye?" dabayein'; return }
+  if (!email) { msg.style.color = '#f87171'; msg.textContent = 'Enter your email above, then click "Forgot password?"'; return }
   const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
   if (error) { msg.style.color = '#f87171'; msg.textContent = 'Error: ' + error.message; return }
   msg.style.color = '#4ade80'
-  msg.textContent = 'Reset link aapke email par bhej diya. Inbox/Spam check karein.'
+  msg.textContent = 'Reset link sent to your email. Check your inbox or spam folder.'
 }
 
-// Mail ke link se aane par naya password maangna
+// When the user arrives from the reset email link
 db.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') {
     document.getElementById('loginBox').style.display = 'none'
@@ -122,11 +123,11 @@ async function saveNewPassword() {
   const p1 = document.getElementById('newPass').value
   const p2 = document.getElementById('newPass2').value
   const msg = document.getElementById('resetMsg')
-  if (p1.length < 6) { msg.textContent = 'Password kam se kam 6 character ka ho'; return }
-  if (p1 !== p2) { msg.textContent = 'Dono password same nahi hain'; return }
+  if (p1.length < 6) { msg.textContent = 'Password must be at least 6 characters'; return }
+  if (p1 !== p2) { msg.textContent = 'Passwords do not match'; return }
   const { error } = await db.auth.updateUser({ password: p1 })
   if (error) { msg.textContent = 'Error: ' + error.message; return }
   document.getElementById('resetBox').style.display = 'none'
-  showPopup('Password badal gaya', 'Ab naye password se login rahenge.', false)
+  showPopup('Password changed', 'You are now signed in with your new password.', false)
   showApp()
 }
