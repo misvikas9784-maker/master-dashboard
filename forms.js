@@ -34,7 +34,7 @@ function addField() {
       <button class="btn light" onclick="this.closest('.fieldRow').remove()">Remove</button>
     </div>
     <div class="optWrap" style="display:none">
-      <label>Options (ek ek karke add karein)</label>
+      <label>Options (add one at a time)</label>
       <div class="optList"></div>
       <button type="button" class="btn light small" onclick="addOption(this)">+ Add Option</button>
     </div>`
@@ -54,7 +54,7 @@ function typeChanged(sel) {
 function addOption(btn) {
   const d = document.createElement('div')
   d.className = 'optItem'
-  d.innerHTML = `<input class="opt-input" placeholder="Option likhein">
+  d.innerHTML = `<input class="opt-input" placeholder="Enter option">
     <button type="button" class="btn light small" onclick="this.parentElement.remove()">✕</button>`
   btn.closest('.optWrap').querySelector('.optList').appendChild(d)
 }
@@ -81,7 +81,7 @@ async function loadForms() {
 async function createForm() {
   const name = document.getElementById('fname').value.trim()
   const description = document.getElementById('fdesc').value.trim()
-  if (!name) { show('Form name likhein', true); return }
+  if (!name) { show('Please enter a form name', true); return }
 
   const { data: form, error } = await db.from('forms')
     .insert([{ name, description }]).select().single()
@@ -99,10 +99,10 @@ async function createForm() {
 
   if (rows.length) {
     const { error: e2 } = await db.from('form_fields').insert(rows)
-    if (e2) { show('Form bana, par fields me error: ' + e2.message, true); loadForms(); return }
+    if (e2) { show('Form created, but the fields failed: ' + e2.message, true); loadForms(); return }
   }
 
-  show('Form aur fields ban gaye!', false)
+  show('Form and fields created!', false)
   document.getElementById('fname').value = ''
   document.getElementById('fdesc').value = ''
   document.getElementById('fieldsBox').innerHTML = ''
@@ -112,11 +112,11 @@ async function createForm() {
 
 async function deleteForm(formId) {
   const form = allForms.find(f => String(f.id) === String(formId))
-  const name = form ? (form.name || 'is form') : 'is form'
-  if (!confirm('"' + name + '" delete karna hai? Iske saare fields aur responses bhi delete ho jayenge.')) return
+  const name = form ? (form.name || 'this form') : 'this form'
+  if (!confirm('Delete "' + name + '"? All its fields and responses will also be deleted.')) return
   const { error } = await db.from('forms').delete().eq('id', formId)
   if (error) { show('Error: ' + error.message, true); return }
-  show('Form delete ho gaya', false)
+  show('Form deleted', false)
   closeResp()
   closeFill()
   loadForms()
@@ -173,14 +173,14 @@ async function submitForm() {
     } else {
       val = el.value.trim()
     }
-    if (f.is_required && !val) { showPopup('Adhura form', `"${f.field_label || f.field_name}" zaroori hai`, true); return }
+    if (f.is_required && !val) { showPopup('Incomplete form', `"${f.field_label || f.field_name}" is required`, true); return }
     answers[f.field_name] = val
   }
   const { error } = await db.from('form_submissions')
     .insert([{ form_id: currentFormId, data: answers }])
-  if (error) { showPopup('Submit nahi hua', error.message, true); return }
+  if (error) { showPopup('Submit failed', error.message, true); return }
   closeFill()
-  showPopup('Form submit ho gaya!', 'Your response has been saved.', false)
+  showPopup('Form submitted!', 'Your response has been saved.', false)
 }
 
 // ----- Responses -----
@@ -216,11 +216,11 @@ function renderResp(q) {
 
   const box = document.getElementById('respTable')
   if (!rows.length) {
-    box.innerHTML = '<div class="empty">Abhi tak koi response nahi aaya.</div>'
+    box.innerHTML = '<div class="empty">No responses yet.</div>'
     return
   }
   if (!shown.length) {
-    box.innerHTML = '<div class="empty">Search se koi response match nahi hua.</div>'
+    box.innerHTML = '<div class="empty">No responses match your search.</div>'
     return
   }
   box.innerHTML = `
@@ -240,7 +240,7 @@ function renderResp(q) {
 
 function downloadCSV() {
   const { name, keys, rows } = currentResp
-  if (!rows.length) { show('Download karne ke liye koi response nahi hai', true); return }
+  if (!rows.length) { show('There are no responses to download', true); return }
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"'
   const lines = [['#', 'Date', ...keys].map(q).join(',')]
   rows.forEach((r, i) => {
