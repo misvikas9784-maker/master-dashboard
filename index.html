@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VNS Project</title>
-  <link rel="stylesheet" href="style.css?v=12">
-  <link rel="stylesheet" href="insurance.css?v=9">
-  <link rel="stylesheet" href="payment.css?v=8">
-    <link rel="stylesheet" href="pro.css?v=1">
+  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="insurance.css?v=10">
+  <link rel="stylesheet" href="payment.css?v=9">
+  <link rel="stylesheet" href="pro.css?v=2">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -17,20 +17,20 @@
     <div class="login-card">
       <div class="login-logo">V</div>
       <h2>VNS Project</h2>
-      <p class="login-sub">Welcome back, login karein</p>
+      <p class="login-sub">Welcome back. Please sign in.</p>
 
       <label>Email</label>
-      <input id="loginEmail" type="email" placeholder="aapka@email.com" autocomplete="username">
+      <input id="loginEmail" type="email" placeholder="you@email.com" autocomplete="username">
 
       <label>Password</label>
       <div class="pass-wrap">
-        <input id="loginPass" type="password" placeholder="Apna password" autocomplete="current-password"
+        <input id="loginPass" type="password" placeholder="Your password" autocomplete="current-password"
                onkeydown="if(event.key==='Enter') doLogin()">
         <button type="button" class="eye" onclick="togglePass()">Show</button>
       </div>
 
       <button class="btn login-btn" id="loginBtn" onclick="doLogin()">Login</button>
-      <div class="forgot-wrap"><a href="#" class="forgot" onclick="forgotPassword(); return false">Password bhool gaye?</a></div>
+      <div class="forgot-wrap"><a href="#" class="forgot" onclick="forgotPassword(); return false">Forgot password?</a></div>
       <div id="loginMsg"></div>
       <p class="login-foot">Made by Vikas Rawat</p>
     </div>
@@ -38,11 +38,11 @@
 
   <div id="resetBox" class="popup-overlay">
     <div class="popup-card">
-      <h3>New Password Set</h3>
-      <p>6 character</p>
-      <input id="newPass" type="password" placeholder="Naya password">
-      <input id="newPass2" type="password" placeholder="Password dobara likhein">
-      <button class="btn" onclick="saveNewPassword()">Password Save Karein</button>
+      <h3>Set New Password</h3>
+      <p>At least 6 characters</p>
+      <input id="newPass" type="password" placeholder="New password">
+      <input id="newPass2" type="password" placeholder="Confirm new password">
+      <button class="btn" onclick="saveNewPassword()">Save Password</button>
       <div id="resetMsg" style="margin-top:10px;font-size:13px;color:#f87171"></div>
     </div>
   </div>
@@ -137,7 +137,7 @@
       <div class="top">
         <div>
           <h1>Insurance Renewals</h1>
-          <small>Lead, follow-up aur renewal cycle</small>
+          <small>Leads, follow-ups and renewal cycles</small>
         </div>
         <div>
           <button class="btn light" onclick="insImportOpen()">📥 Import Excel</button>
@@ -148,18 +148,18 @@
       <div class="ins-stats" id="ins-stats"></div>
 
       <div id="ins-formBox" class="card ins-form" style="display:none">
-        <h3>Naya Lead</h3>
+        <h3>New Lead</h3>
         <div id="ins-hint" class="ins-hint"></div>
         <div class="ins-grid">
-          <div><label>Mobile Number *</label><input id="ins-mobile" type="tel" maxlength="14" placeholder="10 digit mobile" oninput="insLookup()"></div>
-          <div><label>Customer Name *</label><input id="ins-name" placeholder="Naam"></div>
-          <div><label>Email</label><input id="ins-email" type="email" placeholder="optional"></div>
+          <div><label>Mobile Number *</label><input id="ins-mobile" type="tel" maxlength="14" placeholder="10-digit mobile" oninput="insLookup()"></div>
+          <div><label>Customer Name *</label><input id="ins-name" placeholder="Full name"></div>
+          <div><label>Email</label><input id="ins-email" type="email" placeholder="Optional"></div>
           <div><label>Vehicle Number *</label><input id="ins-vehno" placeholder="RJ19 AB 1234"></div>
           <div><label>Vehicle Make / Model</label><input id="ins-vehmodel" placeholder="Maruti Swift"></div>
-          <div><label>Current Insurer</label><input id="ins-insurer" placeholder="Purani company"></div>
+          <div><label>Current Insurer</label><input id="ins-insurer" placeholder="Previous company"></div>
           <div><label>Policy Expiry Date *</label><input id="ins-expiry" type="date"></div>
         </div>
-        <p class="ins-note">Save karte hi expiry se 60, 30 aur 4 din pehle ke follow-ups apne aap ban jayenge.</p>
+        <p class="ins-note">Follow-ups at 60, 30 and 4 days before expiry are created automatically when you save.</p>
         <button class="btn" onclick="insSaveLead()">Save Lead</button>
         <button class="btn light" onclick="insToggleForm(false)">Close</button>
       </div>
@@ -170,9 +170,9 @@
           <button class="ins-tab" data-v="leads" onclick="insSetView('leads')">📋 All Leads</button>
           <button class="ins-tab" data-v="customers" onclick="insSetView('customers')">👤 Customers</button>
         </div>
-        <input id="ins-search" placeholder="Naam, mobile ya vehicle search..." oninput="insRender()">
+        <input id="ins-search" placeholder="Search by name, mobile or vehicle..." oninput="insRender()">
         <select id="ins-status" onchange="insRender()">
-          <option value="all">Sab status</option>
+          <option value="all">All statuses</option>
           <option value="open">Open</option>
           <option value="won">Won</option>
           <option value="lost">Lost</option>
@@ -193,7 +193,7 @@
       <div class="top">
         <div>
           <h1>Payment Tracker</h1>
-          <small>Pipelines, follow-up, report aur settings</small>
+          <small>Pipelines, follow-ups, reports and settings</small>
         </div>
         <div>
           <button class="btn light" onclick="payImportOpen()">📥 Import Billing</button>
@@ -215,12 +215,12 @@
       </div>
 
       <div id="pay-formBox" class="card pay-form" style="display:none">
-        <h3 id="pay-formTitle">Naya Payment</h3>
+        <h3 id="pay-formTitle">New Payment</h3>
         <div class="pay-grid">
           <div><label>Pipeline</label><select id="pay-pipeSel" onchange="payFormPipe()"><option value="">-- No pipeline --</option></select></div>
-          <div><label>Party / Customer ka naam *</label><input id="pay-party" placeholder="Naam"></div>
+          <div><label>Party / Customer Name *</label><input id="pay-party" placeholder="Name"></div>
           <div><label>Amount (₹) *</label><input id="pay-amount" type="number" placeholder="0"></div>
-          <div><label>Credit Days</label><input id="pay-days" type="number" placeholder="jaise 30 (aaj + days = due date)"></div>
+          <div><label>Credit Days</label><input id="pay-days" type="number" placeholder="e.g. 30 (today + days = due date)"></div>
           <div><label>Due Date</label><input id="pay-due" type="date"></div>
           <div><label>Amount Received (₹)</label><input id="pay-received" type="number" placeholder="0"></div>
           <div><label>Payment Mode</label>
@@ -229,8 +229,8 @@
               <option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Card</option>
             </select>
           </div>
-          <div id="pay-assignBox"><label>Assign To (User)</label><select id="pay-assign"><option value="">-- Koi nahi --</option></select></div>
-          <div><label>Note</label><input id="pay-note" placeholder="Koi note (optional)"></div>
+          <div id="pay-assignBox"><label>Assign To (User)</label><select id="pay-assign"><option value="">-- Auto (pipeline team) --</option></select></div>
+          <div><label>Note</label><input id="pay-note" placeholder="Optional note"></div>
         </div>
         <button class="btn" onclick="paySave()">Save</button>
         <button class="btn light" onclick="payToggle(false)">Close</button>
@@ -244,9 +244,9 @@
       <div id="pay-v-bills">
         <div class="pay-stats" id="pay-stats"></div>
         <div class="card pay-filters">
-          <input id="pay-search" placeholder="Party, note, receipt no ya user search karein..." oninput="payRender()">
+          <input id="pay-search" placeholder="Search by party, note, receipt no. or user..." oninput="payRender()">
           <select id="pay-filter" onchange="payRender()">
-            <option value="all">Sab</option>
+            <option value="all">All</option>
             <option value="pending">Pending</option>
             <option value="partial">Partial</option>
             <option value="paid">Paid</option>
@@ -267,10 +267,10 @@
       <!-- VIEW: Follow-up -->
       <div id="pay-v-follow" style="display:none">
         <div class="card pay-filters">
-          <input id="pay-fuSearch" placeholder="Party search karein..." oninput="payRenderFollow()">
+          <input id="pay-fuSearch" placeholder="Search by party..." oninput="payRenderFollow()">
           <select id="pay-fuMode" onchange="payRenderFollow()">
             <option value="core">Overdue + Partial</option>
-            <option value="all">Sab unpaid</option>
+            <option value="all">All unpaid</option>
           </select>
           <span class="ins-sub" id="pay-fuCount"></span>
         </div>
@@ -285,18 +285,8 @@
         <div id="pay-reportBody">Loading...</div>
       </div>
 
-      <!-- VIEW: Settings (admin) -->
-      <div id="pay-v-settings" style="display:none">
-        <div class="card" style="margin-bottom:18px">
-          <h3>Naya Pipeline Banayein</h3>
-          <div class="pay-grid">
-            <div><label>Pipeline ka naam *</label><input id="pay-newPipe" placeholder="jaise Insurance Dues"></div>
-            <div><label>Default Credit Days</label><input id="pay-newDays" type="number" placeholder="jaise 30 (optional)"></div>
-          </div>
-          <button class="btn" onclick="payCreatePipe()">Create Pipeline</button>
-        </div>
-        <div id="pay-pipeList"></div>
-      </div>
+      <!-- VIEW: Settings (admin) - filled by payment.js -->
+      <div id="pay-v-settings" style="display:none"></div>
     </div>
 
     <!-- ========== SECTION: USERS (users.js) ========== -->
@@ -304,17 +294,17 @@
       <div class="top">
         <div>
           <h1>Users</h1>
-          <small>New User create</small>
+          <small>Create and manage users</small>
         </div>
       </div>
 
       <div class="card" style="margin-bottom:22px">
         <h3>Create New User</h3>
         <label>Name</label>
-        <input id="uName" placeholder="Poora Name">
+        <input id="uName" placeholder="Full name">
         <label>Email</label>
         <input id="uEmail" type="email" placeholder="user@email.com">
-        <label>Password (6 character)</label>
+        <label>Password (at least 6 characters)</label>
         <input id="uPass" type="text" placeholder="Password">
         <label>Role</label>
         <select id="uRole">
@@ -335,13 +325,13 @@
     <div class="footer">VNS Project · Made by Vikas Rawat</div>
   </div>
 
-  <script src="common.js?v=3"></script>
-  <script src="forms.js?v=2"></script>
-  <script src="users.js?v=3"></script>
-  <script src="insurance.js?v=5"></script>
-  <script src="insurance-import.js?v=1"></script>
-  <script src="payment.js?v=12"></script>
-  <script src="payment-import.js?v=9"></script>
+  <script src="common.js?v=4"></script>
+  <script src="forms.js?v=3"></script>
+  <script src="users.js?v=4"></script>
+  <script src="insurance.js?v=6"></script>
+  <script src="insurance-import.js?v=2"></script>
+  <script src="payment.js?v=13"></script>
+  <script src="payment-import.js?v=11"></script>
   <script>checkSession()</script>
 </body>
 </html>
