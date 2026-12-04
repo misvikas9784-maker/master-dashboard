@@ -5,7 +5,9 @@ let currentFields = []
 let currentResp = { name: 'responses', keys: [], rows: [] }
 
 appInit.push(() => loadForms())
-sectionReset.push(() => { closeFill(); closeResp() })
+sectionReset.push(() => { closeFill(); closeResp(); fmModalClose() })
+
+const formIsAdmin = () => typeof myRole !== 'undefined' && myRole === 'admin'
 
 function toggleForm() {
   const box = document.getElementById('formBox')
@@ -64,7 +66,11 @@ async function loadForms() {
   const list = document.getElementById('list')
   if (error) { list.innerHTML = ''; show('Error: ' + error.message, true); return }
   allForms = data
-  if (!data.length) { list.innerHTML = '<tr><td colspan="4">No forms</td></tr>'; return }
+  if (!data.length) {
+    list.innerHTML = '<tr><td colspan="4">' + (formIsAdmin() ? 'No forms' : 'No forms have been shared with you yet') + '</td></tr>'
+    return
+  }
+  const admin = formIsAdmin()
   list.innerHTML = data.map(f => `
     <tr>
       <td>${esc(f.name || f.title || '-')}</td>
@@ -72,8 +78,9 @@ async function loadForms() {
       <td>${f.created_at ? new Date(f.created_at).toLocaleDateString() : '-'}</td>
       <td>
         <button class="btn small" onclick="openFill('${f.id}')">Fill Form</button>
-        <button class="btn small light" onclick="openResp('${f.id}')">Responses</button>
-        <button class="btn small danger" onclick="deleteForm('${f.id}')">Delete</button>
+        ${admin ? `<button class="btn small light" onclick="openResp('${f.id}')">Responses</button>
+        <button class="btn small light" onclick="formAccessOpen('${f.id}')">Access</button>
+        <button class="btn small danger" onclick="deleteForm('${f.id}')">Delete</button>` : ''}
       </td>
     </tr>`).join('')
 }
@@ -102,7 +109,7 @@ async function createForm() {
     if (e2) { show('Form created, but the fields failed: ' + e2.message, true); loadForms(); return }
   }
 
-  show('Form and fields created!', false)
+  show('Form created. Use the Access button to choose who can see it.', false)
   document.getElementById('fname').value = ''
   document.getElementById('fdesc').value = ''
   document.getElementById('fieldsBox').innerHTML = ''
@@ -120,6 +127,54 @@ async function deleteForm(formId) {
   closeResp()
   closeFill()
   loadForms()
+}
+
+// ----- Form access (admin) -----
+function fmModal(html) {
+  let m = document.getElementById('fm-modal')
+  if (!m) {
+    m = document.createElement('div')
+    m.id = 'fm-modal'
+    m.className = 'ins-overlay'
+    m.innerHTML = '<div class="ins-modalCard" id="fm-modalBody"></div>'
+    m.onclick = e => { if (e.target === m) fmModalClose() }
+    document.body.appendChild(m)
+  }
+  document.getElementById('fm-modalBody').innerHTML = html
+  m.style.display = 'flex'
+}
+function fmModalClose() {
+  const m = document.getElementById('fm-modal')
+  if (m) m.style.display = 'none'
+}
+
+async function formAccessOpen(id) {
+  const form = allForms.find(f => String(f.id) === String(id))
+  const [u, a] = await Promise.all([
+    db.from('app_users').select('id, full_name, email, role').order('full_name'),
+    db.from('form_user_access').select('*').eq('form_id', id)
+  ])
+  if (u.error || a.error) { show('Error: ' + (u.error || a.error).message, true); return }
+  const have = new Set(a.data.map(x => x.user_id))
+  const users = u.data.filter(x => x.role !== 'admin')
+  fmModal(`
+    <h3>Access: ${esc(form ? (form.name || '') : '')}</h3>
+    <p class="ins-note">Only the selected users can see and fill this form. Admins always have access. A user also needs the Forms module enabled in the Users tab.</p>
+    <div class="pay-access" style="flex-direction:column;margin:10px 0 18px">
+      ${users.length ? users.map(x => `<label class="chk"><input type="checkbox" ${have.has(x.id) ? 'checked' : ''}
+        onchange="formToggleAccess('${id}','${x.id}',this.checked)"> ${esc(x.full_name || x.email)}</label>`).join('')
+        : '<small class="ins-sub">No normal users yet. Create users in the Users tab.</small>'}
+    </div>
+    <button class="btn light" onclick="fmModalClose()">Close</button>`)
+}
+
+async function formToggleAccess(fid, uid, on) {
+  const q = on
+    ? db.from('form_user_access').insert([{ form_id: fid, user_id: uid }])
+    : db.from('form_user_access').delete().eq('form_id', fid).eq('user_id', uid)
+  const { error } = await q
+  if (error) { show('Error: ' + error.message, true); formAccessOpen(fid); return }
+  show('Access updated', false)
 }
 
 // ----- Fill -----
@@ -183,7 +238,7 @@ async function submitForm() {
   showPopup('Form submitted!', 'Your response has been saved.', false)
 }
 
-// ----- Responses -----
+// ----- Responses (admin) -----
 async function openResp(formId) {
   closeFill()
   document.getElementById('formBox').style.display = 'none'
