@@ -1,4 +1,5 @@
 // ================= USERS SECTION (Admin) =================
+const USER_FN = 'quick-service'   // name of your Supabase Edge Function that creates users
 let myRole = 'user'
 
 appInit.push(() => checkRole())
@@ -10,7 +11,7 @@ async function checkRole() {
   myRole = data ? data.role : 'user'
   document.getElementById('tabUsers').style.display = myRole === 'admin' ? '' : 'none'
 
-  // Role aane ke baad admin-only buttons dobara draw karo
+  // Redraw admin-only buttons now that the role is known
   if (typeof payRender === 'function') payRender()
 }
 
@@ -18,7 +19,7 @@ async function loadUsers() {
   const { data, error } = await db.from('app_users').select('*').order('created_at')
   const list = document.getElementById('userList')
   if (error) { list.innerHTML = ''; show('Error: ' + error.message, true); return }
-  if (!data.length) { list.innerHTML = '<tr><td colspan="4">Koi user nahi</td></tr>'; return }
+  if (!data.length) { list.innerHTML = '<tr><td colspan="4">No users</td></tr>'; return }
   list.innerHTML = data.map(u => `
     <tr>
       <td>${esc(u.full_name || '-')}</td>
@@ -34,26 +35,26 @@ async function createUser() {
   const password = document.getElementById('uPass').value
   const role = document.getElementById('uRole').value
   if (!email || password.length < 6) {
-    showPopup('Adhura form', 'Email aur kam se kam 6 character ka password likhein', true); return
+    showPopup('Incomplete form', 'Enter an email and a password of at least 6 characters', true); return
   }
   const btn = document.getElementById('uBtn')
   btn.disabled = true; btn.textContent = 'Creating...'
-   const { data, error } = await db.functions.invoke('quick-service', {
+  const { data, error } = await db.functions.invoke(USER_FN, {
     body: { email, password, full_name, role }
   })
   btn.disabled = false; btn.textContent = 'Create User'
   if (error || (data && data.error)) {
     let msg = (data && data.error) || error.message
     try { if (error && error.context) { const j = await error.context.json(); msg = j.error || msg } } catch (e) {}
-    showPopup('User nahi bana', msg, true); return
+    showPopup('Could not create user', msg, true); return
   }
-  showPopup('User ban gaya!', email + ' ab login kar sakta hai.', false)
+  showPopup('User created', email + ' can now log in.', false)
   ;['uName', 'uEmail', 'uPass'].forEach(id => document.getElementById(id).value = '')
   loadUsers()
 }
 
 async function deleteUser(id) {
-  if (!confirm('Is user ko app se hatana hai? (Uska login band nahi hoga, sirf list se hatega)')) return
+  if (!confirm('Remove this user from the app? (Their login stays active in Supabase; they are only removed from this list.)')) return
   const { error } = await db.from('app_users').delete().eq('id', id)
   if (error) { show('Error: ' + error.message, true); return }
   loadUsers()
