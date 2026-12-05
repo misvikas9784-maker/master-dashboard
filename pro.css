@@ -214,3 +214,12 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent) !importa
   .pm-stats { grid-template-columns: repeat(2, 1fr); }
   th, td { padding: 10px 12px; }
 }
+/* ---------- Payment: new layout ---------- */
+.pay-stats.pay-stats4 { grid-template-columns: repeat(4, minmax(180px, 1fr)); }
+.pf-sec {
+  font-size: 12px; font-weight: 700; color: #8db6ff; text-transform: uppercase; letter-spacing: .8px;
+  margin: 20px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+}
+.pf-sec:first-of-type { margin-top: 6px; }
+table.pay-wide { min-width: 1500px; }
+@media (max-width: 760px) { .pay-stats.pay-stats4 { grid-template-columns: 1fr 1fr; } }
