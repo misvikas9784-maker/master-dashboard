@@ -223,3 +223,62 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent) !importa
 .pf-sec:first-of-type { margin-top: 6px; }
 table.pay-wide { min-width: 1500px; }
 @media (max-width: 760px) { .pay-stats.pay-stats4 { grid-template-columns: 1fr 1fr; } }
+/* ================= PAYMENT DASHBOARD ================= */
+/* sub navigation: Bills / Follow-up / Report / Settings + pipeline picker */
+.pay-bar {
+  background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important; padding: 0 0 0 !important; margin: 0 0 20px !important;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.pay-bar .pay-tab { border-radius: 0; border: 0 !important; border-bottom: 2px solid transparent !important; padding: 10px 16px; background: transparent !important; }
+.pay-bar .pay-tab.active { background: transparent !important; color: #fff !important; border-bottom-color: var(--accent) !important; }
+.pay-pipeWrap { padding-bottom: 8px; }
+.pay-pipeWrap select { min-width: 190px; height: 34px; }
+
+/* KPI cards */
+.pay-stats.pay-stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.pay-stat { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pay-kpiTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pay-ico { font-style: normal; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: var(--surface-2); font-size: 16px; }
+.pay-stat b { font-size: 26px; line-height: 1.15; overflow-wrap: anywhere; }
+.pay-prog { height: 6px; border-radius: 99px; background: var(--surface-2); margin-top: 12px; overflow: hidden; }
+.pay-prog i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+
+/* filter bar + table become one connected panel */
+#pay-v-bills .pay-filters {
+  display: grid; grid-template-columns: minmax(0, 1fr) 170px auto; gap: 10px; align-items: center;
+  border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0 !important;
+}
+#pay-v-bills .pay-filters + .card {
+  margin-top: 0 !important; border-top: 0 !important; border-radius: 0 0 12px 12px !important;
+}
+
+/* bills table: fits the page, nothing runs off the screen */
+table.pay-dash { width: 100%; table-layout: auto; min-width: 0 !important; }
+table.pay-dash th, table.pay-dash td { padding: 11px 12px; font-size: 13px; vertical-align: middle; }
+table.pay-dash th { white-space: nowrap; }
+table.pay-dash td { overflow-wrap: anywhere; }
+table.pay-dash td:first-child { font-weight: 500; color: var(--text); }
+th.r, td.r { text-align: right; white-space: nowrap; }
+.pay-who { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; color: #fff; }
+.pm-av-s { width: 24px; height: 24px; font-size: 11px; }
+.pay-note { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.pay-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* all Payment tables: wrap buttons instead of overflowing */
+#sec-payment td:last-child { white-space: normal; }
+#sec-payment td .btn { margin: 2px 4px 2px 0; }
+#sec-payment .tableWrap { max-width: 100%; }
+#sec-payment .card { min-width: 0; }
+
+/* forms and settings never overflow */
+.pay-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important; }
+.pm-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)) !important; }
+.ins-modalCard { max-width: min(720px, 100%); overflow-x: hidden; }
+
+@media (max-width: 1100px) { .pay-stats.pay-stats4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .pay-stats.pay-stats4 { grid-template-columns: 1fr; }
+  #pay-v-bills .pay-filters { grid-template-columns: 1fr; }
+}
