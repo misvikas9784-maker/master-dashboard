@@ -290,38 +290,70 @@
     </div>
 
     <!-- ========== SECTION: USERS (users.js) ========== -->
+        <!-- ========== SECTION: USERS (users.js) ========== -->
     <div class="section" id="sec-users" style="display:none">
       <div class="top">
         <div>
           <h1>Users</h1>
-          <small>Create and manage users</small>
+          <small>Create users and manage their permissions</small>
         </div>
       </div>
 
-      <div class="card" style="margin-bottom:22px">
-        <h3>Create New User</h3>
-        <label>Name</label>
-        <input id="uName" placeholder="Full name">
-        <label>Email</label>
-        <input id="uEmail" type="email" placeholder="user@email.com">
-        <label>Password (at least 6 characters)</label>
-        <input id="uPass" type="text" placeholder="Password">
-        <label>Role</label>
-        <select id="uRole">
-          <option value="user">User</option>
-          <option value="admin">Admin</option>
-        </select>
-        <button class="btn" id="uBtn" onclick="createUser()">Create User</button>
+      <div class="us-bar">
+        <button class="us-tab active" data-v="list" onclick="usSetView('list')">👥 All Users</button>
+        <button class="us-tab" data-v="create" onclick="usSetView('create')">➕ Create User</button>
+        <button class="us-tab" data-v="perm" onclick="usSetView('perm')">🔐 Permissions</button>
       </div>
 
-      <div class="card">
-        <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
-          <tbody id="userList"><tr><td colspan="4">Loading...</td></tr></tbody>
-        </table>
+      <!-- All Users -->
+      <div id="us-v-list">
+        <div class="card">
+          <table>
+            <thead><tr><th>User</th><th>Role</th><th>Modules</th><th></th></tr></thead>
+            <tbody id="userList"><tr><td colspan="4">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Create User -->
+      <div id="us-v-create" style="display:none">
+        <div class="card us-create">
+          <h3>Create New User</h3>
+          <div class="pay-grid">
+            <div><label>Name</label><input id="uName" placeholder="Full name"></div>
+            <div><label>Email *</label><input id="uEmail" type="email" placeholder="user@email.com"></div>
+            <div><label>Password * (at least 6 characters)</label><input id="uPass" type="text" placeholder="Password"></div>
+            <div><label>Role</label>
+              <select id="uRole" onchange="usRoleChanged()">
+                <option value="user">User</option>
+                <option value="admin">Admin</option>
+              </select></div>
+          </div>
+          <div id="uModules">
+            <label>Modules this user can open</label>
+            <div class="pm-pick" style="margin:8px 0 6px">
+              <label class="pm-pickItem"><input type="checkbox" class="u-mod" value="forms"> Forms</label>
+              <label class="pm-pickItem"><input type="checkbox" class="u-mod" value="insurance"> Insurance</label>
+              <label class="pm-pickItem"><input type="checkbox" class="u-mod" value="payment"> Payment Tracker</label>
+            </div>
+            <p class="ins-note">Pipeline access is set in Payment Tracker &gt; Settings. Form access is set with the Access button in Forms.</p>
+          </div>
+          <p class="ins-note" id="uAdminNote" style="display:none">Admins automatically get access to everything.</p>
+          <button class="btn" id="uBtn" onclick="createUser()">Create User</button>
+        </div>
+      </div>
+
+      <!-- Permissions -->
+      <div id="us-v-perm" style="display:none">
+        <div class="card">
+          <table>
+            <thead><tr><th>User</th><th>Role</th><th class="c">Forms</th><th class="c">Insurance</th><th class="c">Payment Tracker</th><th>Pipelines</th><th>Forms Access</th></tr></thead>
+            <tbody id="permList"><tr><td colspan="7">Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <p class="ins-note" style="margin-top:12px">Changes save instantly. The user sees them after refreshing the page. Admins always have full access.</p>
       </div>
     </div>
-
     <div class="footer">VNS Project · Made by Vikas Rawat</div>
   </div>
 
