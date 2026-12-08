@@ -281,4 +281,29 @@ th.r, td.r { text-align: right; white-space: nowrap; }
 @media (max-width: 760px) {
   .pay-stats.pay-stats4 { grid-template-columns: 1fr; }
   #pay-v-bills .pay-filters { grid-template-columns: 1fr; }
+
 }
+/* ---------- Users: sub navigation + permissions ---------- */
+.us-bar { display: flex; gap: 4px; margin: 0 0 20px; border-bottom: 1px solid var(--border); }
+.us-tab {
+  background: transparent !important; color: var(--muted) !important; border: 0 !important;
+  border-bottom: 2px solid transparent !important; border-radius: 0; padding: 10px 16px;
+  font-size: 13.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.us-tab:hover { color: #fff !important; }
+.us-tab.active { color: #fff !important; border-bottom-color: var(--accent) !important; }
+.us-create { max-width: 880px; }
+th.c, td.c { text-align: center; }
+.us-roleSel { width: 110px; height: 34px; margin: 0; }
+.us-lock { color: var(--ok); font-weight: 700; }
+
+/* on / off switch */
+.us-switch { display: inline-block; position: relative; width: 40px; height: 22px; margin: 0; cursor: pointer; }
+.us-switch input { position: absolute; opacity: 0; width: 100% !important; height: 100%; margin: 0; cursor: pointer; z-index: 2; }
+.us-switch span { position: absolute; inset: 0; background: #2a3142; border-radius: 99px; transition: background .15s; }
+.us-switch span::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  background: #fff; border-radius: 50%; transition: transform .15s;
+}
+.us-switch input:checked + span { background: var(--accent-2); }
+.us-switch input:checked + span::after { transform: translateX(18px); }
