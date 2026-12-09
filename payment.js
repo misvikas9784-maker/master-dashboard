@@ -699,78 +699,8 @@ async function payFuSave(pid, fid) {
 }
 
 // ================= DEDICATED CREDIT NOTE SECTION =================
-function payRenderCn() {
-  const root = document.getElementById('pay-v-cn')
-  if (!root) return
-  const scopeMap = new Map(payScope().map(r => [r.id, r]))
-  const allCn = payEntries
-    .filter(e => e.kind === 'credit_note' && scopeMap.has(e.payment_id))
-    .slice()
-
-  const stOf = e => e.cn_status || 'approved'
-  const isForMe = e => e.approver_id === payMe && (!e.requested_by || e.requested_by !== payMe)
-  const forMePend = allCn.filter(e => stOf(e) === 'pending' && isForMe(e))
-  const sentByMe = allCn.filter(e => e.requested_by === payMe)
-  const appr = allCn.filter(e => stOf(e) === 'approved')
-  const rej = allCn.filter(e => stOf(e) === 'rejected')
-  const sumAmt = arr => arr.reduce((s, e) => s + payNum(e.amount), 0)
-
-  const curFilter = payCnFilterVal
-  const term = payCnSearchVal.toLowerCase().trim()
-
-  const filtered = allCn.filter(e => {
-    const st = stOf(e)
-    if (curFilter === 'mine' && !(st === 'pending' && isForMe(e))) return false
-    else if (curFilter === 'sent' && e.requested_by !== payMe) return false
-    else if (['pending', 'approved', 'rejected'].includes(curFilter) && st !== curFilter) return false
-    if (term) {
-      const b = scopeMap.get(e.payment_id) || {}
-      const hay = [b.party, b.invoice_no, e.receipt_no, e.remark, payUserName(e.requested_by), payUserName(e.approver_id), e.approved_by_name].join(' ').toLowerCase()
-      if (!hay.includes(term)) return false
-    }
-    return true
-  }).sort((a, b) => {
-    const am = stOf(a) === 'pending' && isForMe(a) ? 0 : stOf(a) === 'pending' ? 1 : 2
-    const bm = stOf(b) === 'pending' && isForMe(b) ? 0 : stOf(b) === 'pending' ? 1 : 2
-    if (am !== bm) return am - bm
-    return String(b.created_at || '').localeCompare(String(a.created_at || ''))
-  })
-
-  root.innerHTML = `
-    <div class="pay-stats pay-stats4">
-      <div class="pay-stat warn clickable ${curFilter === 'mine' ? 'active' : ''}" onclick="payCnFilterVal='mine';payRenderCn()">
-        <div class="pay-kpiTop"><span>My CN Follow-ups</span><i class="pay-ico">🔔</i></div>
-        <b>${payMoney(sumAmt(forMePend))}</b><small>${forMePend.length} waiting in your name</small>
-      </div>
-      <div class="pay-stat clickable ${curFilter === 'sent' ? 'active' : ''}" onclick="payCnFilterVal='sent';payRenderCn()">
-        <div class="pay-kpiTop"><span>Requested By Me</span><i class="pay-ico">📤</i></div>
-        <b>${payMoney(sumAmt(sentByMe))}</b><small>${sentByMe.length} sent by you</small>
-      </div>
-      <div class="pay-stat ok clickable ${curFilter === 'approved' ? 'active' : ''}" onclick="payCnFilterVal='approved';payRenderCn()">
-        <div class="pay-kpiTop"><span>Approved</span><i class="pay-ico">✅</i></div>
-        <b>${payMoney(sumAmt(appr))}</b><small>${appr.length} approved</small>
-      </div>
-      <div class="pay-stat bad clickable ${curFilter === 'rejected' ? 'active' : ''}" onclick="payCnFilterVal='rejected';payRenderCn()">
-        <div class="pay-kpiTop"><span>Rejected</span><i class="pay-ico">❌</i></div>
-        <b>${payMoney(sumAmt(rej))}</b><small>${rej.length} rejected</small>
-      </div>
-    </div>
-
-    <div class="card pay-filters pay-cnFilters">
-      <input id="pay-cnSearch" value="${esc(payCnSearchVal)}" placeholder="Search by party, invoice, receipt no, remark or approver..." oninput="payCnSearchVal=this.value;payRenderCn()">
-      <select id="pay-cnFilter" onchange="payCnFilterVal=this.value;payRenderCn()">
-        <option value="all" ${curFilter === 'all' ? 'selected' : ''}>All Credit Notes</option>
-        <option value="mine" ${curFilter === 'mine' ? 'selected' : ''}>My Follow-ups (Mere Naam Ke)</option>
-        <option value="pending" ${curFilter === 'pending' ? 'selected' : ''}>All Pending</option>
-        <option value="sent" ${curFilter === 'sent' ? 'selected' : ''}>Requested By Me</option>
-        <option value="approved" ${curFilter === 'approved' ? 'selected' : ''}>Approved</option>
-        <option value="rejected" ${curFilter === 'rejected' ? 'selected' : ''}>Rejected</option>
-      </select>
-      <span class="ins-sub">${filtered.length} record${filtered.length === 1 ? '' : 's'}</span>
-    </div>
-
-    <div class="card pay-cnCard"><div class="tableWrap"><table>
-      <thead><tr><th>Date</th><th>Bill / Party</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
+<div class="card pay-cnCard"><div class="tableWrap"><table>
+      <thead><tr><th>Date</th><th>Bill / Party</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         ${filtered.length ? filtered.map(e => {
           const b = scopeMap.get(e.payment_id) || {}
@@ -789,7 +719,6 @@ function payRenderCn() {
           return `<tr>
             <td>${payFmt(e.entry_date)}</td>
             <td><b>${esc(b.party || '-')}</b><br><small class="ins-sub">${esc(b.invoice_no || '-')} · ${esc(payPipeName(b.pipeline_id))}</small></td>
-            <td>${esc(e.receipt_no || '-')}</td>
             <td class="r"><b>${payMoney(e.amount)}</b></td>
             <td>${esc(e.remark || '-')}</td>
             <td>${esc(payUserName(e.requested_by) || '-')}</td>
@@ -801,11 +730,9 @@ function payRenderCn() {
               <button class="btn small light" onclick="payHistory('${e.payment_id}')">Ledger</button>
             </div></td>
           </tr>`
-        }).join('') : '<tr><td colspan="9"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
+        }).join('') : '<tr><td colspan="8"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
       </tbody>
     </table></div></div>`
-}
-
 // ================= LEDGER ENTRY & CREDIT NOTE APPROVAL =================
 function payEntryOpen(id) {
   const r = payRows.find(x => x.id === id); if (!r) return
