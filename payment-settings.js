@@ -271,6 +271,55 @@ async function payTransfer() {
   payInit()
 }
 
+async function payTransferOne(paymentId, toUser) {
+  const r = payRows.find(x => x.id === paymentId)
+
+  if (!r) {
+    showPopup('Bill not found', 'Please refresh and try again', true)
+    return
+  }
+
+  if (!toUser) {
+    showPopup('Select employee', 'Please select a user', true)
+    return
+  }
+
+  if (r.assigned_to === toUser) {
+    showPopup('Invalid choice', 'Bill is already assigned to this user', true)
+    return
+  }
+
+  if (!confirm('Transfer bill ' + (r.invoice_no || '') +
+    ' to ' + payUserName(toUser) + '?')) return
+
+  const groups = {
+    [toUser]: [paymentId]
+  }
+
+  const err = await payBulkUpdate(groups)
+
+  if (err) {
+    showPopup('Transfer failed', err.message, true)
+    return
+  }
+
+  if (r.pipeline_id) {
+    await db.from('pay_pipeline_access').upsert(
+      [{ pipeline_id: r.pipeline_id, user_id: toUser }],
+      { onConflict: 'pipeline_id,user_id', ignoreDuplicates: true }
+    )
+    await payEnsureModule(toUser)
+  }
+
+  showPopup('Transfer complete',
+    (r.invoice_no || 'Bill') + ' transferred to ' + payUserName(toUser),
+    false
+  )
+
+  payInit()
+}
+
+
 // ================= GOOGLE SHEET SYNC =================
 function payNormUrl(u) {
   u = String(u || '').trim()
