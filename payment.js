@@ -843,25 +843,29 @@ function paySetKind(k) {
 }
 function payEntryKind() {
   const k = document.getElementById('pe-kind').value
-  const rc = payIsReceipt(k)
-  document.getElementById('pe-rnoBox').style.display = ''
+  const rc = payIsReceipt(k) // Sirf Customer & Insurance ke liye true
+  document.getElementById('pe-rnoBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-appBox').style.display = k === 'credit_note' ? '' : 'none'
-  document.getElementById('pe-remarkBox').style.display = ''
+  document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
   document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
 }
+
 async function payEntrySave(id) {
   const r = payRows.find(x => x.id === id)
   const kind = document.getElementById('pe-kind').value
   const amount = Number(document.getElementById('pe-amt').value)
-  const rno = payVal('pe-rno')
+  const rc = payIsReceipt(kind)
+  const rno = rc ? payVal('pe-rno') : ''
   const remark = payVal('pe-remark')
   const avail = Math.max(payBal(r) - payCnPending(r), 0)
+
   if (!amount || amount <= 0) { showPopup('Incomplete form', 'Enter a valid amount', true); return }
-  if (!rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
+  if (rc && !rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
   if (amount > avail) {
     showPopup('Invalid amount', 'Amount exceeds available balance (' + payMoney(avail) + ')', true); return
   }
+
   const isCn = kind === 'credit_note'
   let approverId = null
   if (isCn) {
@@ -870,11 +874,12 @@ async function payEntrySave(id) {
     if (!approverId) { showPopup('Approval required', 'Select another person to send Credit Note follow-up', true); return }
     if (approverId === payMe) { showPopup('Invalid approver', 'Credit Note must go to another person for approval', true); return }
   }
-  const rc = payIsReceipt(kind)
+
   const payload = {
-    payment_id: id, kind, amount, receipt_no: rno,
+    payment_id: id, kind, amount,
+    receipt_no: rc ? rno : null,
     mode: rc ? (document.getElementById('pe-mode').value || null) : null,
-    remark: remark || null,
+    remark: (rc || isCn) ? (remark || null) : null,
     entry_date: document.getElementById('pe-date').value || payToday()
   }
   if (isCn) {
@@ -882,6 +887,7 @@ async function payEntrySave(id) {
     payload.requested_by = payMe
     payload.approver_id = approverId
   }
+
   const { error } = await db.from('pay_entries').insert([payload])
   if (error) {
     const dup = /duplicate|unique/i.test(error.message)
@@ -891,12 +897,11 @@ async function payEntrySave(id) {
   payModalClose()
   showPopup(
     isCn ? 'Credit Note sent for approval' : (payKinds[kind].label + ' entry saved'),
-    isCn ? `${rno} · ${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno} · ${payMoney(amount)}`,
+    isCn ? `${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno ? rno + ' · ' : ''}${payMoney(amount)}`,
     false
   )
   payInit()
 }
-
 async function payCnDecide(eid, decision, pid) {
   const e = payEntries.find(x => x.id === eid)
   if (!e) return
