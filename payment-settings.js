@@ -17,7 +17,13 @@ function payNewToggle() { payNewOpen = !payNewOpen; payRenderSettings() }
 
 function payRenderSettings() {
   const root = document.getElementById('pay-v-settings')
-  if (!payIsAdmin()) { root.innerHTML = ''; return }
+  if (!payIsAdmin()) {
+  root.innerHTML = `<div class="card" style="padding:16px">
+    Admin access not detected.<br>
+    Current role: <b>${String(myRole)}</b>
+  </div>`
+  return
+}
 
   const unpaidOf = (pid, uid) => payRows.filter(r => r.pipeline_id === pid && r.assigned_to === uid && payState(r) !== 'paid').length
   const pipeOpts = payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
