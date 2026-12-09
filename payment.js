@@ -749,7 +749,7 @@ function payEntryOpen(id) {
         </div></div>
       <div><label>Amount (₹) *</label><input id="pe-amt" type="number" placeholder="0" value="${Math.max(payBal(r) - payCnPending(r), 0) || ''}"></div>
       <div><label>Date</label><input id="pe-date" type="date" value="${payToday()}"></div>
-      <div id="pe-rnoBox"><label>Receipt Number *</label><input id="pe-rno" placeholder="Enter receipt number"></div>
+      <div id="pe-rnoBox"><label id="pe-rnoLbl">Receipt Number *</label><input id="pe-rno" placeholder="Enter receipt number"></div>
       <div id="pe-modeBox"><label>Payment Mode</label>
         <select id="pe-mode"><option value="">-- Select --</option>${PAY_MODES.map(m => `<option>${m}</option>`).join('')}</select></div>
       <div id="pe-appBox" style="grid-column:1/-1;display:none"><label>Send Credit Note Follow-up / Approval To (Other Person) *</label>
@@ -773,6 +773,7 @@ function payEntryKind() {
   const k = document.getElementById('pe-kind').value
   const rc = payIsReceipt(k)
   document.getElementById('pe-rnoBox').style.display = ''
+  document.getElementById('pe-rnoLbl').textContent = rc ? 'Receipt Number *' : 'Receipt Number (Optional)'
   document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-appBox').style.display = k === 'credit_note' ? '' : 'none'
   document.getElementById('pe-remarkBox').style.display = ''
@@ -782,11 +783,12 @@ async function payEntrySave(id) {
   const r = payRows.find(x => x.id === id)
   const kind = document.getElementById('pe-kind').value
   const amount = Number(document.getElementById('pe-amt').value)
+  const rc = payIsReceipt(kind)
   const rno = payVal('pe-rno')
   const remark = payVal('pe-remark')
   const avail = Math.max(payBal(r) - payCnPending(r), 0)
   if (!amount || amount <= 0) { showPopup('Incomplete form', 'Enter a valid amount', true); return }
-  if (!rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
+  if (rc && !rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
   if (amount > avail) {
     showPopup('Invalid amount', 'Amount exceeds available balance (' + payMoney(avail) + ')', true); return
   }
@@ -798,9 +800,9 @@ async function payEntrySave(id) {
     if (!approverId) { showPopup('Approval required', 'Select another person to send Credit Note follow-up', true); return }
     if (approverId === payMe) { showPopup('Invalid approver', 'Credit Note must go to another person for approval', true); return }
   }
-  const rc = payIsReceipt(kind)
   const payload = {
-    payment_id: id, kind, amount, receipt_no: rno,
+    payment_id: id, kind, amount,
+    receipt_no: rno || null,
     mode: rc ? (document.getElementById('pe-mode').value || null) : null,
     remark: remark || null,
     entry_date: document.getElementById('pe-date').value || payToday()
@@ -819,7 +821,7 @@ async function payEntrySave(id) {
   payModalClose()
   showPopup(
     isCn ? 'Credit Note sent for approval' : (payKinds[kind].label + ' entry saved'),
-    isCn ? `${rno} · ${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno} · ${payMoney(amount)}`,
+    isCn ? `${rno ? rno + ' · ' : ''}${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno ? rno + ' · ' : ''}${payMoney(amount)}`,
     false
   )
   payInit()
