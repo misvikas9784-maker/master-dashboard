@@ -10,12 +10,19 @@ function payRenderBills() {
   const billed = sum(all, r => payNum(r.amount)), got = sum(all, payRecv)
   const pct = billed ? Math.min(100, Math.round(got / billed * 100)) : 0
 
-  // Credit Notes waiting for current user's approval (or Admin view)
+  // Credit Note Approval box ko #pay-stats ke BAHAR (upar) rakhein taaki 4 KPI cards na bigdein
+  let cnBox = document.getElementById('pay-cnBanner')
+  if (!cnBox) {
+    cnBox = document.createElement('div')
+    cnBox.id = 'pay-cnBanner'
+    const statsEl = document.getElementById('pay-stats')
+    statsEl.parentNode.insertBefore(cnBox, statsEl)
+  }
   const pendingCns = payEntries.filter(e =>
     e.kind === 'credit_note' && e.cn_status === 'pending' &&
     ((!e.requested_by || e.requested_by !== payMe) && (e.approver_id === payMe || payIsAdmin()))
   )
-  const cnBanner = pendingCns.length ? `
+  cnBox.innerHTML = pendingCns.length ? `
     <div class="card pay-cnBanner">
       <h4 style="margin:0 0 10px">Credit Notes Waiting for Approval (${pendingCns.length})</h4>
       <div class="tableWrap"><table>
@@ -36,12 +43,13 @@ function payRenderBills() {
         }).join('')}</tbody>
       </table></div>
     </div>` : ''
+
   const kpi = (f, cls, ico, title, big, small, extra) => `
     <div class="pay-stat clickable ${cls} ${cur === f ? 'active' : ''}" onclick="payCard('${f}')">
       <div class="pay-kpiTop"><span>${title}</span><i class="pay-ico">${ico}</i></div>
       <b>${big}</b><small>${small}</small>${extra || ''}
     </div>`
-  document.getElementById('pay-stats').innerHTML = cnBanner +
+  document.getElementById('pay-stats').innerHTML =
     kpi('all', '', '🧾', 'Total Billed', payMoney(billed), all.length + ' bills') +
     kpi('paid', 'ok', '💰', 'Received', payMoney(got), pct + '% of billed collected',
         `<div class="pay-prog"><i style="width:${pct}%"></i></div>`) +
@@ -86,7 +94,7 @@ function payRenderBills() {
         <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
         ${isAdmin ? `<button class="btn small light" onclick="payTransferBillOpen('${r.id}')">Transfer</button>
           <button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
-          <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>` : ''}
+          <button class="btn small danger" onclick="payDelete('${r.id}')">Del</button>` : ''}
       </div></td>
     </tr>`
   }).join('') + `<tr class="pay-total"><td colspan="2">Total (${rows.length})</td>
