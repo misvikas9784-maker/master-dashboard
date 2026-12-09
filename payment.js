@@ -353,9 +353,20 @@ function payRenderBills() {
       <td>${isAdmin ? `<select class="pay-assignSel" onchange="payAssign('${r.id}', this.value)">${payUserOptions(r.assigned_to)}</select>` : esc(payUserName(r.assigned_to) || '-')}</td>
       <td>${esc(r.mode || '-')}</td>
       <td>${esc(r.note || '-')}</td>
-      <td>${isAdmin ? `<button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
-        <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>` : '-'}</td>
-    </tr>`
+      
+<td>${isAdmin ? `
+  <button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
+  <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>
+  <br><br>
+  <select id="pay-transfer-${r.id}" class="pay-assignSel">
+    ${payUserOptions(r.assigned_to)}
+  </select>
+  <button class="btn small light"
+    onclick="payTransferOne('${r.id}', document.getElementById('pay-transfer-${r.id}').value)">
+    Transfer
+  </button>
+` : '-'}</td>
+
   }).join('') + `<tr class="pay-total"><td colspan="3">Total (${rows.length})</td>
       <td>${payMoney(sum(rows, r => payNum(r.amount)))}</td><td>${payMoney(sum(rows, payRecv))}</td>
       <td>${payMoney(sum(rows, payAdj))}</td><td>${payMoney(sum(rows, payBal))}</td><td colspan="7"></td></tr>`
