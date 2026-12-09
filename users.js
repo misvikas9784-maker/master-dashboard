@@ -1,10 +1,16 @@
 // ================= USERS: list / create / permissions =================
 const USER_FN = 'quick-service'   // name of your Supabase Edge Function that creates users
-const MODULES = [['forms', 'Forms'], ['insurance', 'Insurance'], ['payment', 'Payment Tracker']]
+const MODULES = [
+  ['forms', 'Forms'],
+  ['insurance', 'Insurance'],
+  ['payment', 'Payment Tracker'],
+  ['revenue', 'Revenue']
+]
 const MOD_INFO = {
   forms: { ico: '📋', desc: 'Build and fill forms' },
   insurance: { ico: '🛡️', desc: 'Leads, renewals and follow-ups' },
-  payment: { ico: '💳', desc: 'Bills, follow-ups and reports' }
+  payment: { ico: '💳', desc: 'Bills, follow-ups and reports' },
+  revenue: { ico: '📊', desc: 'DMS billing & revenue reports' }
 }
 let myRole = 'user'
 let myModules = []
@@ -30,6 +36,7 @@ async function checkRole() {
   applyAccess()
   if (typeof loadForms === 'function') loadForms()
   if (typeof payRender === 'function') payRender()
+  if (typeof revRender === 'function' && hasModule('revenue')) revRender()
 }
 
 // Show only the tabs this user can open
@@ -52,7 +59,7 @@ function applyAccess() {
   }
 }
 
-// ================= popups: modal, confirm, toast (independent of the old popup) =================
+// ================= popups: modal, confirm, toast =================
 let usPending = null
 
 function usModal(html) {
@@ -176,7 +183,7 @@ function usBuild() {
 
         <div class="card us-side">
           <h3>How access works</h3>
-          <div class="us-step"><i>1</i><div><b>Modules</b><small>Choose which tabs the user can open.</small></div></div>
+          <div class="us-step"><i>1</i><div><b>Modules</b><small>Choose which tabs the user can open (Forms, Insurance, Payment, Revenue).</small></div></div>
           <div class="us-step"><i>2</i><div><b>Pipelines</b><small>Set in Payment Tracker &gt; Settings. The user only sees bills of their pipelines.</small></div></div>
           <div class="us-step"><i>3</i><div><b>Forms</b><small>Set with the Access button in Forms. The user only sees the forms shared with them.</small></div></div>
         </div>
@@ -186,8 +193,8 @@ function usBuild() {
     <div id="us-v-perm" style="display:none">
       <div class="card">
         <table>
-          <thead><tr><th>User</th><th>Role</th><th class="c">Forms</th><th class="c">Insurance</th><th class="c">Payment Tracker</th><th>Pipelines</th><th>Forms Access</th></tr></thead>
-          <tbody id="permList"><tr><td colspan="7">Loading...</td></tr></tbody>
+          <thead><tr><th>User</th><th>Role</th><th class="c">Forms</th><th class="c">Insurance</th><th class="c">Payment Tracker</th><th class="c">Revenue</th><th>Pipelines</th><th>Forms Access</th></tr></thead>
+          <tbody id="permList"><tr><td colspan="8">Loading...</td></tr></tbody>
         </table>
       </div>
       <p class="ins-note" style="margin-top:12px">Changes save instantly. The user sees them after refreshing the page. Admins always have full access.</p>
@@ -299,7 +306,7 @@ function renderUsers() {
 // ---------- Permissions ----------
 function renderPerm() {
   const list = document.getElementById('permList')
-  if (!usersCache.length) { list.innerHTML = '<tr><td colspan="7">No users</td></tr>'; return }
+  if (!usersCache.length) { list.innerHTML = '<tr><td colspan="8">No users</td></tr>'; return }
   list.innerHTML = usersCache.map(u => {
     const isAdmin = u.role === 'admin'
     const self = u.id === myId
@@ -318,6 +325,7 @@ function renderPerm() {
       <td class="c">${sw('forms')}</td>
       <td class="c">${sw('insurance')}</td>
       <td class="c">${sw('payment')}</td>
+      <td class="c">${sw('revenue')}</td>
       <td>${isAdmin ? '<span class="ins-sub">All</span>' : cnt(usPipes, 'pipeline')}</td>
       <td>${isAdmin ? '<span class="ins-sub">All</span>' : cnt(usForms, 'form')}</td>
     </tr>`
