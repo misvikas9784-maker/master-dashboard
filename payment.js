@@ -13,7 +13,9 @@ function payAddDays(d, n) { const x = new Date(d + 'T00:00:00'); x.setDate(x.get
 function payDiff(d) { return Math.round((new Date(payToday() + 'T00:00:00') - new Date(d + 'T00:00:00')) / 86400000) } // + = late
 function payFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN') : '-' }
 function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
-const payIsAdmin = () => typeof myRole !== 'undefined' && myRole === 'admin'
+const payIsAdmin = () =>
+  typeof myRole !== 'undefined' &&
+  String(myRole).trim().toLowerCase() === 'admin'
 const payCanEntry = r => payIsAdmin() || (payMe && r.assigned_to === payMe)
 const payNorm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 const payVal = id => document.getElementById(id).value.trim()
