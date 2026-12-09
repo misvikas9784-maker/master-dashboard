@@ -660,7 +660,6 @@ function payRenderCn() {
     }
     return true
   }).sort((a, b) => {
-    // Follow-ups in my name always appear first
     const am = stOf(a) === 'pending' && isForMe(a) ? 0 : stOf(a) === 'pending' ? 1 : 2
     const bm = stOf(b) === 'pending' && isForMe(b) ? 0 : stOf(b) === 'pending' ? 1 : 2
     if (am !== bm) return am - bm
@@ -701,7 +700,7 @@ function payRenderCn() {
     </div>
 
     <div class="card pay-cnCard"><div class="tableWrap"><table>
-      <thead><tr><th>Date</th><th>Bill / Party</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To (Approver)</th><th>Status</th><th>Action</th></tr></thead>
+      <thead><tr><th>Date</th><th>Bill / Party</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         ${filtered.length ? filtered.map(e => {
           const b = scopeMap.get(e.payment_id) || {}
@@ -710,12 +709,11 @@ function payRenderCn() {
           const canApprove = st === 'pending' && (!e.requested_by || e.requested_by !== payMe) && (e.approver_id === payMe || payIsAdmin())
           let badge = ''
           if (st === 'approved') {
-            badge = `<span class="pay-badge paid">Approved by ${esc(e.approved_by_name || payUserName(e.approved_by) || 'Approver')}</span>` +
-              (e.approved_at ? `<br><small class="ins-sub">${new Date(e.approved_at).toLocaleDateString('en-IN')}</small>` : '')
+            badge = `<span class="pay-badge paid">Approved</span><br><small class="ins-sub">By ${esc(e.approved_by_name || payUserName(e.approved_by) || 'Approver')}${e.approved_at ? ' · ' + new Date(e.approved_at).toLocaleDateString('en-IN') : ''}</small>`
           } else if (st === 'rejected') {
-            badge = `<span class="pay-badge overdue">Rejected by ${esc(e.approved_by_name || payUserName(e.approved_by) || 'Approver')}</span>`
+            badge = `<span class="pay-badge overdue">Rejected</span><br><small class="ins-sub">By ${esc(e.approved_by_name || payUserName(e.approved_by) || 'Approver')}</small>`
           } else {
-            badge = `<span class="pay-badge ${mine ? 'overdue' : 'pending'}">${mine ? 'Action Needed (Your Follow-up)' : 'Pending Follow-up'}</span>`
+            badge = `<span class="pay-badge pending">${mine ? 'Pending Your Approval' : 'Pending Approval'}</span>`
           }
           const who = payUserName(e.approver_id) || '-'
           return `<tr>
@@ -728,7 +726,7 @@ function payRenderCn() {
             <td><span class="pay-who"><span class="pm-av pm-av-s">${esc(who.charAt(0).toUpperCase())}</span>${esc(who)}</span></td>
             <td>${badge}</td>
             <td><div class="pay-acts">
-              ${canApprove ? `<button class="btn small" onclick="payCnDecide('${e.id}','approved')">Yes (Approve)</button>
+              ${canApprove ? `<button class="btn small" onclick="payCnDecide('${e.id}','approved')">Yes</button>
                 <button class="btn small danger" onclick="payCnDecide('${e.id}','rejected')">No</button>` : ''}
               <button class="btn small light" onclick="payHistory('${e.payment_id}')">Ledger</button>
             </div></td>
@@ -736,7 +734,7 @@ function payRenderCn() {
         }).join('') : '<tr><td colspan="9"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
       </tbody>
     </table></div></div>`
-
+}
   // keep cursor at end while typing search
   const inp = document.getElementById('pay-cnSearch')
   if (inp && document.activeElement !== inp && payCnSearchVal) {
