@@ -13,9 +13,7 @@ function payAddDays(d, n) { const x = new Date(d + 'T00:00:00'); x.setDate(x.get
 function payDiff(d) { return Math.round((new Date(payToday() + 'T00:00:00') - new Date(d + 'T00:00:00')) / 86400000) } // + = late
 function payFmt(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN') : '-' }
 function payModalClose() { const m = document.getElementById('pay-modal'); if (m) m.style.display = 'none' }
-const payIsAdmin = () =>
-  typeof myRole !== 'undefined' &&
-  String(myRole).trim().toLowerCase() === 'admin'
+const payIsAdmin = () => typeof myRole !== 'undefined' && myRole === 'admin'
 const payCanEntry = r => payIsAdmin() || (payMe && r.assigned_to === payMe)
 const payNorm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 const payVal = id => document.getElementById(id).value.trim()
@@ -92,11 +90,7 @@ function payBuildUI() {
 const payEnt = id => payEntries.filter(e => e.payment_id === id)
 const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
 const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
-const payAdj = r =>
-  payEntSum(r.id, ['tds', 'tcs']) +
-  payEnt(r.id)
-    .filter(e => e.kind === 'credit_note' && e.approval_status === 'approved')
-    .reduce((s, e) => s + payNum(e.amount), 0)
+const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
 const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
 function payState(r) {
   if (payBal(r) <= 0) return 'paid'
@@ -180,7 +174,7 @@ async function payInit() {
     db.from('pay_pipeline_access').select('*'),
     db.from('pay_sync').select('*').order('created_at')
   ])
-  const err = p.error || e.error || fu.error || u.error || pl.error || ac.error
+  const err = p.error || e.error || fu.error || pl.error
   if (err) {
     document.getElementById('pay-list').innerHTML =
       '<tr><td colspan="14">Error: ' + esc(err.message) + '<br>Please run the Payment SQL in Supabase.</td></tr>'
@@ -355,20 +349,9 @@ function payRenderBills() {
       <td>${isAdmin ? `<select class="pay-assignSel" onchange="payAssign('${r.id}', this.value)">${payUserOptions(r.assigned_to)}</select>` : esc(payUserName(r.assigned_to) || '-')}</td>
       <td>${esc(r.mode || '-')}</td>
       <td>${esc(r.note || '-')}</td>
-      
-<td>${isAdmin ? `
-  <button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
-  <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>
-  <br><br>
-  <select id="pay-transfer-${r.id}" class="pay-assignSel">
-    ${payUserOptions(r.assigned_to)}
-  </select>
-  <button class="btn small light"
-    onclick="payTransferOne('${r.id}', document.getElementById('pay-transfer-${r.id}').value)">
-    Transfer
-  </button>
-` : '-'}</td>
-
+      <td>${isAdmin ? `<button class="btn small light" onclick="payEdit('${r.id}')">Edit</button>
+        <button class="btn small danger" onclick="payDelete('${r.id}')">Delete</button>` : '-'}</td>
+    </tr>`
   }).join('') + `<tr class="pay-total"><td colspan="3">Total (${rows.length})</td>
       <td>${payMoney(sum(rows, r => payNum(r.amount)))}</td><td>${payMoney(sum(rows, payRecv))}</td>
       <td>${payMoney(sum(rows, payAdj))}</td><td>${payMoney(sum(rows, payBal))}</td><td colspan="7"></td></tr>`
@@ -394,54 +377,27 @@ function payDownload() {
 }
 
 // ================= FOLLOW-UP (one record per follow-up, history is kept) =================
-
 function payFuRows() {
   const f = document.getElementById('pay-fuMode').value
   const term = document.getElementById('pay-fuSearch').value.toLowerCase().trim()
   const out = []
-
   payScope().forEach(r => {
     if (!payIsAdmin() && r.assigned_to !== payMe) return
-
     const s = payState(r)
-
     if (f === 'pending' && !(s === 'pending' || s === 'partial')) return
     if (f === 'overdue' && s !== 'overdue') return
     if (f === 'paid' && s !== 'paid') return
-
     if (term && !((r.party || '') + ' ' + (r.invoice_no || '')).toLowerCase().includes(term)) return
-
     const list = payFus.filter(x => x.payment_id === r.id)
-
-    list.forEach(x => {
-      // Paid bill ke pending follow-ups show nahi honge
-      if (s === 'paid' && x.status === 'pending') return
-
-      // Completed follow-up history visible rahegi
-      out.push({ r, f: x, s })
-    })
-
-    // Unpaid bill with no pending follow-up
+    list.forEach(x => out.push({ r, f: x, s }))
+    // an unpaid bill with no pending follow-up still shows up (dated at its due date)
     if (s !== 'paid' && !list.some(x => x.status === 'pending')) {
-      out.push({
-        r,
-        s,
-        f: {
-          id: null,
-          fu_date: r.due_date || payToday(),
-          note: null,
-          status: 'pending',
-          virtual: true
-        }
-      })
+      out.push({ r, s, f: { id: null, fu_date: r.due_date || payToday(), note: null, status: 'pending', virtual: true } })
     }
   })
-
   const active = x => x.f.status === 'pending' && x.s !== 'paid'
-
   const A = out.filter(active).sort((a, b) => a.f.fu_date.localeCompare(b.f.fu_date))
   const B = out.filter(x => !active(x)).sort((a, b) => b.f.fu_date.localeCompare(a.f.fu_date))
-
   return A.concat(B)
 }
 
