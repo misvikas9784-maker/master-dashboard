@@ -381,27 +381,54 @@ function payDownload() {
 }
 
 // ================= FOLLOW-UP (one record per follow-up, history is kept) =================
+
 function payFuRows() {
   const f = document.getElementById('pay-fuMode').value
   const term = document.getElementById('pay-fuSearch').value.toLowerCase().trim()
   const out = []
+
   payScope().forEach(r => {
     if (!payIsAdmin() && r.assigned_to !== payMe) return
+
     const s = payState(r)
+
     if (f === 'pending' && !(s === 'pending' || s === 'partial')) return
     if (f === 'overdue' && s !== 'overdue') return
     if (f === 'paid' && s !== 'paid') return
+
     if (term && !((r.party || '') + ' ' + (r.invoice_no || '')).toLowerCase().includes(term)) return
+
     const list = payFus.filter(x => x.payment_id === r.id)
-    list.forEach(x => out.push({ r, f: x, s }))
-    // an unpaid bill with no pending follow-up still shows up (dated at its due date)
+
+    list.forEach(x => {
+      // Paid bill ke pending follow-ups show nahi honge
+      if (s === 'paid' && x.status === 'pending') return
+
+      // Completed follow-up history visible rahegi
+      out.push({ r, f: x, s })
+    })
+
+    // Unpaid bill with no pending follow-up
     if (s !== 'paid' && !list.some(x => x.status === 'pending')) {
-      out.push({ r, s, f: { id: null, fu_date: r.due_date || payToday(), note: null, status: 'pending', virtual: true } })
+      out.push({
+        r,
+        s,
+        f: {
+          id: null,
+          fu_date: r.due_date || payToday(),
+          note: null,
+          status: 'pending',
+          virtual: true
+        }
+      })
     }
   })
+
   const active = x => x.f.status === 'pending' && x.s !== 'paid'
+
   const A = out.filter(active).sort((a, b) => a.f.fu_date.localeCompare(b.f.fu_date))
   const B = out.filter(x => !active(x)).sort((a, b) => b.f.fu_date.localeCompare(a.f.fu_date))
+
   return A.concat(B)
 }
 
