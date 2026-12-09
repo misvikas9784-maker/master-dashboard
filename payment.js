@@ -178,7 +178,7 @@ async function payInit() {
     db.from('pay_pipeline_access').select('*'),
     db.from('pay_sync').select('*').order('created_at')
   ])
-  const err = p.error || e.error || fu.error || pl.error
+  const err = p.error || e.error || fu.error || u.error || pl.error || ac.error
   if (err) {
     document.getElementById('pay-list').innerHTML =
       '<tr><td colspan="14">Error: ' + esc(err.message) + '<br>Please run the Payment SQL in Supabase.</td></tr>'
