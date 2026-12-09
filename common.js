@@ -131,3 +131,17 @@ async function saveNewPassword() {
   showPopup('Password changed', 'You are now signed in with your new password.', false)
   showApp()
 }
+// ---------- Light / Dark Theme Toggle ----------
+function applyTheme(t) {
+  const dark = t === 'dark'
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+  localStorage.setItem('sh_theme', dark ? 'dark' : 'light')
+  document.querySelectorAll('.theme-btn').forEach(b => {
+    b.textContent = dark ? '☀️ Light' : '🌙 Dark'
+  })
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+  applyTheme(cur === 'dark' ? 'light' : 'dark')
+}
+applyTheme(localStorage.getItem('sh_theme') || 'light')
