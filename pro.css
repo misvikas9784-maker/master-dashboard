@@ -444,3 +444,35 @@ th.c, td.c { text-align: center; }
   .us-two, .us-segs, .us-tools { grid-template-columns: 1fr; }
   #us-toasts { left: 14px; right: 14px; bottom: 14px; }
 }
+/* ================= BILLS ⋯ MENU + FOLLOW-UP / CN CONNECTED PANELS ================= */
+.pay-more { position: relative; display: inline-block; }
+.pay-menu {
+  display: none; position: fixed; z-index: 9999; min-width: 130px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 4px; box-shadow: var(--shadow-lg);
+}
+.pay-menu.open { display: flex; flex-direction: column; gap: 2px; }
+.pay-menu button {
+  background: transparent; border: 0; color: var(--text); text-align: left;
+  padding: 8px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+  font-family: inherit; cursor: pointer; width: 100%;
+}
+.pay-menu button:hover { background: rgba(79,140,255,.14); color: #fff; }
+.pay-menu button.danger { color: var(--danger); }
+.pay-menu button.danger:hover { background: rgba(248,113,113,.14); }
+
+/* Bills compact action column */
+.pay-acts { flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
+table.pay-dash { min-width: 980px !important; }
+
+/* Credit Notes & Follow-up connected panel styling (same as Bills) */
+.pay-cnBanner { padding: 16px 18px !important; margin-bottom: 16px !important; border-left: 4px solid var(--warn) !important; }
+.pay-cnFilters {
+  display: grid; grid-template-columns: minmax(0, 1fr) 230px auto; gap: 10px; align-items: center;
+  border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; margin-bottom: 0 !important;
+}
+.pay-cnCard {
+  margin-top: 0 !important; border-top: 0 !important;
+  border-radius: 0 0 12px 12px !important; padding: 0 !important; overflow-x: auto;
+}
+#pay-v-follow .pay-filters { margin-bottom: 16px !important; }
