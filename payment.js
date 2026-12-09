@@ -90,7 +90,11 @@ function payBuildUI() {
 const payEnt = id => payEntries.filter(e => e.payment_id === id)
 const payEntSum = (id, kinds) => payEnt(id).filter(e => kinds.includes(e.kind)).reduce((s, e) => s + payNum(e.amount), 0)
 const payRecv = r => payNum(r.received) + payEntSum(r.id, ['receipt', 'insurance_receipt'])
-const payAdj = r => payEntSum(r.id, ['tds', 'tcs', 'credit_note'])
+const payAdj = r =>
+  payEntSum(r.id, ['tds', 'tcs']) +
+  payEnt(r.id)
+    .filter(e => e.kind === 'credit_note' && e.approval_status === 'approved')
+    .reduce((s, e) => s + payNum(e.amount), 0)
 const payBal = r => Math.max(payNum(r.amount) - payRecv(r) - payAdj(r), 0)
 function payState(r) {
   if (payBal(r) <= 0) return 'paid'
