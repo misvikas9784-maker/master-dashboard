@@ -847,20 +847,24 @@ async function payCnDecide(eid, decision, pid) {
   const label = decision === 'approved' ? 'Yes (Approve)' : 'Reject'
   if (!confirm(`${label} Credit Note of ${payMoney(e.amount)}?`)) return
   const meName = payUserName(payMe) || 'User'
-  const { error } = await db.from('pay_entries').update({
+  const { data, error } = await db.from('pay_entries').update({
     cn_status: decision,
     approved_by: payMe,
     approved_by_name: meName,
     approved_at: new Date().toISOString()
-  }).eq('id', eid)
+  }).eq('id', eid).select()
+
   if (error) { showPopup('Error', error.message, true); return }
+  if (!data || !data.length) {
+    showPopup('Update blocked by Supabase', 'Please run the pay_entries UPDATE RLS policy SQL in Supabase.', true)
+    return
+  }
   if (decision === 'approved') await paySyncPaidStatus(e.payment_id)
   showPopup(decision === 'approved' ? 'Credit Note approved' : 'Credit Note rejected',
     `${payMoney(e.amount)} · By ${meName}`, false)
   await payInit()
   if (pid && document.getElementById('pay-modal').style.display === 'flex') payHistory(pid)
 }
-
 function payCnBadge(e, pid) {
   if (e.kind !== 'credit_note') return '-'
   const st = e.cn_status || 'approved'
