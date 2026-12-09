@@ -6,7 +6,8 @@ appInit.push(() => revInit())
 sectionReset.push(() => revModalClose())
 
 const revNum = n => {
-  const v = Number(String(n ?? 0).replace(/[₹,\s]/g, ''))
+  const s = String(n ?? 0).replace(/[^0-9.-]/g, '')
+  const v = Number(s)
   return isNaN(v) ? 0 : v
 }
 const revMoney = n => '₹' + Math.round(revNum(n)).toLocaleString('en-IN')
@@ -32,14 +33,14 @@ const REV_FIELDS = [
   { k: 'ro_date', label: 'R/O Date', alias: ['rodate', 'jobcarddate'] },
   { k: 'service_advisor', label: 'Service Advisor', alias: ['serviceadvisor', 'advisor', 'sa'] },
   { k: 'technician', label: 'Technician / Techniciar', alias: ['techniciar', 'technician', 'tech'] },
-  { k: 'insurance_company', label: 'Insurance Company', alias: ['insurancecompany', 'insurer', 'insurance', 'insurername', 'icname'] },
+  { k: 'insurance_company', label: 'Insurance Company', alias: ['insurancecompany', 'insurer', 'insurance', 'insurername', 'icname', 'inscompany'] },
   { k: 'work_type', label: 'Work Type', alias: ['worktype', 'jobtype', 'servicetype'] },
-  { k: 'total_amt', label: 'Total Amt', req: true, alias: ['totalamt', 'totalamount', 'billamount', 'amount', 'netamt'] },
-  { k: 'labour_amt', label: 'Labour Amt', alias: ['labouramt', 'laboramt', 'labouramount'] },
+  { k: 'total_amt', label: 'Total Amt', req: true, alias: ['totalamt', 'totalamount', 'billamount', 'amount', 'netamt', 'grandtotal'] },
+  { k: 'labour_amt', label: 'Labour Amt', alias: ['labouramt', 'laboramt', 'labouramount', 'labour', 'laboramount'] },
   { k: 'service_tax_mech', label: 'Service Tax on Mechanical Labour', alias: ['servcetaxonmechanicallabour', 'servicetaxonmechanicallabour', 'mechlabourtax'] },
   { k: 'vat_bodyshop', label: 'VAT on Bodyshop Labour', alias: ['vatonbodyshoplabour', 'bodyshoplabourvat'] },
   { k: 'labour_tax', label: 'Labour Tax', alias: ['labourtax', 'labortax'] },
-  { k: 'part_amt', label: 'Part Amt', alias: ['partamt', 'partamount', 'partsamt'] },
+  { k: 'part_amt', label: 'Part Amt', alias: ['partamt', 'partamount', 'partsamt', 'partsamount', 'part', 'parts', 'partvalue', 'partsvalue', 'partsale', 'partssale', 'partnetamt', 'spareamt', 'sparesamt', 'sparepartamt', 'sparepartsamt', 'parttotal', 'partstotal'] },
   { k: 'part_tax', label: 'Part Tax', alias: ['parttax', 'partstax'] },
   { k: 'other_amt', label: 'Other Amt', alias: ['otheramt', 'otheramount'] },
   { k: 'dis_amt', label: 'Dis. Amt', alias: ['disamt', 'discountamt', 'discamt'] },
@@ -54,6 +55,7 @@ function revBuildShell() {
   const sec = document.getElementById('sec-revenue')
   if (!sec || sec.dataset.built) return
   sec.dataset.built = '1'
+  const isAdmin = typeof myRole !== 'undefined' && myRole === 'admin'
   sec.innerHTML = `
     <div class="top">
       <div>
@@ -61,6 +63,7 @@ function revBuildShell() {
         <small>Daily, Weekly, Monthly &amp; Custom Date revenue by Insurance Company, Service Advisor &amp; Work Type</small>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${isAdmin ? '<button class="btn danger" onclick="revClearAll()">🗑 Clear All</button>' : ''}
         <button class="btn light" onclick="revExportCSV()">⬇ Export Report (CSV)</button>
         <button class="btn" onclick="revImportOpen()">📥 Upload Billing Sheet</button>
       </div>
@@ -94,7 +97,7 @@ function revBuildShell() {
         <div><label>Insurance Company</label><select id="rev-fIns" onchange="revRender()"><option value="all">All Insurance Companies</option></select></div>
         <div><label>Service Advisor</label><select id="rev-fAdv" onchange="revRender()"><option value="all">All Service Advisors</option></select></div>
         <div><label>Work Type</label><select id="rev-fWork" onchange="revRender()"><option value="all">All Work Types</option></select></div>
-        <div><label>Bill Type / Dealer</label><select id="rev-fType" onchange="revRender()"><option value="all">All Bill Types</option></select></div>
+        <div><label>Bill Type</label><select id="rev-fType" onchange="revRender()"><option value="all">All Bill Types</option></select></div>
         <div><label>Search</label><input id="rev-search" placeholder="Bill no, customer, reg no, VIN, model..." oninput="revRender()"></div>
       </div>
     </div>
@@ -109,7 +112,6 @@ function revBuildShell() {
 
 async function revInit() {
   revBuildShell()
-  // fetch up to 5000 rows cleanly
   const { data, error } = await db.from('rev_billing').select('*').order('bill_date', { ascending: false }).limit(5000)
   if (error) {
     document.getElementById('rev-body').innerHTML = `<div class="card"><p class="ins-red">Error: ${esc(error.message)}<br>Please run the <b>rev_billing</b> SQL in Supabase first.</p></div>`
@@ -118,6 +120,14 @@ async function revInit() {
   revRows = data || []
   revFillFilters()
   revRender()
+}
+
+async function revClearAll() {
+  if (!confirm('Delete ALL uploaded revenue billing rows? You can re-upload anytime.')) return
+  const { error } = await db.from('rev_billing').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+  if (error) { showPopup('Error', error.message, true); return }
+  showPopup('Cleared', 'All billing records cleared.', false)
+  revInit()
 }
 
 function revFillFilters() {
@@ -276,15 +286,15 @@ function revRender() {
     </div>
     <div class="pay-stat ok">
       <div class="pay-kpiTop"><span>Labour Revenue</span><i class="pay-ico">🔧</i></div>
-      <b>${revMoney(totalLab)}</b><small>Parts: ${revMoney(totalParts)}</small>
+      <b>${revMoney(totalLab)}</b><small>Tax: ${revMoney(sum(r => revNum(r.labour_tax) + revNum(r.service_tax_mech) + revNum(r.vat_bodyshop)))}</small>
     </div>
     <div class="pay-stat warn">
-      <div class="pay-kpiTop"><span>Total Taxes</span><i class="pay-ico">🏛️</i></div>
-      <b>${revMoney(totalTax)}</b><small>Labour + Part + Mech/VAT</small>
+      <div class="pay-kpiTop"><span>Parts Revenue (Part Amt)</span><i class="pay-ico">⚙️</i></div>
+      <b>${revMoney(totalParts)}</b><small>Part Tax: ${revMoney(sum(r => revNum(r.part_tax)))}</small>
     </div>
     <div class="pay-stat bad">
-      <div class="pay-kpiTop"><span>Total Discount</span><i class="pay-ico">🏷️</i></div>
-      <b>${revMoney(totalDisc)}</b><small>Period: ${revPeriod.toUpperCase()}</small>
+      <div class="pay-kpiTop"><span>Taxes &amp; Discount</span><i class="pay-ico">🏷️</i></div>
+      <b>${revMoney(totalTax)}</b><small>Discount: ${revMoney(totalDisc)}</small>
     </div>`
 
   const body = document.getElementById('rev-body')
@@ -310,7 +320,7 @@ function revRender() {
         <thead><tr>
           <th>Bill No / Date</th><th>Bill Type</th><th>Customer</th><th>Vehicle / VIN</th>
           <th>Service Advisor</th><th>Technician</th><th>Work Type</th><th>Insurance Co</th>
-          <th class="r">Labour</th><th class="r">Parts</th><th class="r">Tax</th><th class="r">Disc</th><th class="r">Total Amt</th>
+          <th class="r">Labour Amt</th><th class="r">Part Amt</th><th class="r">Tax</th><th class="r">Disc</th><th class="r">Total Amt</th>
         </tr></thead>
         <tbody>
           ${rows.length ? rows.slice(0, 500).map(r => `<tr>
@@ -352,7 +362,14 @@ function revAutoMap(head) {
   const used = new Set(), map = {}
   REV_FIELDS.forEach(f => {
     const names = [revNorm(f.label), ...f.alias]
-    const i = head.findIndex((h, idx) => !used.has(idx) && names.includes(revNorm(h)))
+    let i = head.findIndex((h, idx) => !used.has(idx) && names.includes(revNorm(h)))
+    if (i < 0 && f.k === 'part_amt') {
+      i = head.findIndex((h, idx) => {
+        if (used.has(idx)) return false
+        const n = revNorm(h)
+        return n.includes('part') && !n.includes('tax') && !n.includes('disc')
+      })
+    }
     map[f.k] = i
     if (i >= 0) used.add(i)
   })
@@ -403,12 +420,13 @@ function revImportOpen() {
   revImpHead = []; revImpData = []; revImpMap = {}
   document.getElementById('rev-modalBody').innerHTML = `
     <h3>Upload DMS Billing Sheet</h3>
-    <p class="ins-note">Supports Excel (.xlsx, .xls) or CSV with your DMS billing headings (Bill No, Bill Date, Service Advisor, Work Type, Insurance Company, Total Amt, etc.).</p>
+    <p class="ins-note">Supports Excel (.xlsx, .xls) or CSV with your DMS billing headings (Bill No, Bill Date, Service Advisor, Work Type, Insurance Company, Labour Amt, Part Amt, Total Amt, etc.).</p>
     <label>Optional: Default Insurance Company (if sheet doesn't have an Insurance Company column)</label>
     <input id="rev-defIns" placeholder="Leave empty unless all rows belong to one insurer">
     <label>Choose File *</label>
     <input type="file" id="rev-file" accept=".xlsx,.xls,.csv" onchange="revImportFile(this)">
     <div id="rev-map"></div>
+    <label class="chk"><input type="checkbox" id="rev-upsert" checked onchange="revImportPreview()"> Update existing bills if duplicate Bill No found</label>
     <div id="rev-prev" class="ins-impPrev"></div>
     <button class="btn" id="rev-runBtn" onclick="revImportRun()" style="display:none">Save Billing Data</button>
     <button class="btn light" onclick="revModalClose()">Close</button>`
@@ -432,9 +450,9 @@ function revImportFile(input) {
       revImpHead = rows[0].map((h, i) => String(h).replace(/[\r\n]+/g, ' ').trim() || ('Column ' + (i + 1)))
       revImpData = rows.slice(1)
       revImpMap = revAutoMap(revImpHead)
-      const core = ['bill_no', 'bill_date', 'total_amt', 'service_advisor', 'work_type', 'insurance_company', 'bill_type', 'customer_name', 'labour_amt', 'part_amt']
+      const core = ['bill_no', 'bill_date', 'total_amt', 'labour_amt', 'part_amt', 'service_advisor', 'work_type', 'insurance_company', 'bill_type', 'customer_name', 'labour_tax', 'part_tax']
       document.getElementById('rev-map').innerHTML = `
-        <div class="pf-sec">Key Columns Matched (${revImpData.length} rows)</div>
+        <div class="pf-sec">Columns Matched (${revImpData.length} rows)</div>
         <div class="ins-grid2">${REV_FIELDS.filter(f => core.includes(f.k)).map(f => `
           <div><label>${f.label}${f.req ? ' *' : ''}</label>
             <select onchange="revImpMap['${f.k}']=Number(this.value);revImportPreview()">
@@ -451,17 +469,23 @@ function revImportFile(input) {
 }
 
 function revImportPreview() {
+  if (!revImpData.length) return
   const rows = revBuildImpRows(revImpData, revImpMap)
   const exist = new Set(revRows.map(revKey)), seen = new Set()
-  let ok = 0, dup = 0, bad = 0
+  const doUpsert = document.getElementById('rev-upsert') && document.getElementById('rev-upsert').checked
+  let ok = 0, dup = 0, bad = 0, partSum = 0
   rows.forEach(r => {
     if (!r.bill_no || !r.bill_date) { bad++; return }
     const k = revKey(r)
-    if (exist.has(k) || seen.has(k)) { dup++; return }
-    seen.add(k); ok++
+    if (seen.has(k)) { dup++; return }
+    seen.add(k)
+    if (exist.has(k)) { dup++; if (doUpsert) partSum += r.part_amt; return }
+    ok++; partSum += r.part_amt
   })
-  document.getElementById('rev-prev').innerHTML = `<p><b>${rows.length}</b> rows · <span class="ins-old"><b>${ok}</b> new</span> · ${dup} duplicate · <span class="ins-red">${bad} missing Bill No/Date</span></p>`
-  document.getElementById('rev-runBtn').style.display = ok ? '' : 'none'
+  document.getElementById('rev-prev').innerHTML = `
+    <p><b>${rows.length}</b> rows · <span class="ins-old"><b>${ok}</b> new</span> · <b>${dup}</b> existing${doUpsert ? ' (will update)' : ' (skip)'} · <span class="ins-red">${bad} invalid</span></p>
+    <small class="ins-sub">Detected Part Amt Total: <b>${revMoney(partSum)}</b></small>`
+  document.getElementById('rev-runBtn').style.display = (ok || (dup && doUpsert)) ? '' : 'none'
 }
 
 async function revImportRun() {
@@ -469,26 +493,38 @@ async function revImportRun() {
   const prev = document.getElementById('rev-prev')
   btn.disabled = true; btn.textContent = 'Saving...'
   const defIns = document.getElementById('rev-defIns').value.trim() || null
+  const doUpsert = document.getElementById('rev-upsert') && document.getElementById('rev-upsert').checked
   const { data: { user } } = await db.auth.getUser()
   const uid = user ? user.id : null
-  const exist = new Set(revRows.map(revKey)), seen = new Set(), fresh = []
+  const existMap = new Map(revRows.map(r => [revKey(r), r.id]))
+  const seen = new Set(), fresh = [], updates = []
+
   revBuildImpRows(revImpData, revImpMap).forEach(r => {
     if (!r.bill_no || !r.bill_date) return
     const k = revKey(r)
-    if (exist.has(k) || seen.has(k)) return
+    if (seen.has(k)) return
     seen.add(k)
     const { line, ...clean } = r
     if (!clean.insurance_company && defIns) clean.insurance_company = defIns
     clean.uploaded_by = uid
-    fresh.push(clean)
+    if (existMap.has(k)) {
+      if (doUpsert) updates.push({ id: existMap.get(k), clean })
+    } else {
+      fresh.push(clean)
+    }
   })
+
   try {
     for (let i = 0; i < fresh.length; i += 200) {
       const { error } = await db.from('rev_billing').insert(fresh.slice(i, i + 200))
       if (error) throw error
     }
+    for (const u of updates) {
+      const { error } = await db.from('rev_billing').update(u.clean).eq('id', u.id)
+      if (error) throw error
+    }
     revModalClose()
-    showPopup('Billing imported', `${fresh.length} billing rows saved for revenue reporting.`, false)
+    showPopup('Billing imported', `${fresh.length} added, ${updates.length} updated.`, false)
     revInit()
   } catch (err) {
     btn.disabled = false; btn.textContent = 'Save Billing Data'
