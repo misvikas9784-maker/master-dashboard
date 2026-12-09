@@ -16,7 +16,7 @@ function payRenderBills() {
     ((!e.requested_by || e.requested_by !== payMe) && (e.approver_id === payMe || payIsAdmin()))
   )
   const cnBanner = pendingCns.length ? `
-    <div class="card" style="margin-bottom:16px;border-left:4px solid #f59e0b;padding:14px 18px">
+    <div class="card pay-cnBanner">
       <h4 style="margin:0 0 10px">Credit Notes Waiting for Approval (${pendingCns.length})</h4>
       <div class="tableWrap"><table>
         <thead><tr><th>Party / Invoice</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Approver</th><th>Action</th></tr></thead>
@@ -29,14 +29,13 @@ function payRenderBills() {
             <td>${esc(e.remark || '-')}</td>
             <td>${esc(payUserName(e.requested_by) || '-')}</td>
             <td>${esc(payUserName(e.approver_id) || '-')}</td>
-            <td>
+            <td><div class="pay-acts">
               <button class="btn small" onclick="payCnDecide('${e.id}','approved')">Yes (Approve)</button>
               <button class="btn small danger" onclick="payCnDecide('${e.id}','rejected')">No</button>
-            </td></tr>`
+            </div></td></tr>`
         }).join('')}</tbody>
       </table></div>
     </div>` : ''
-
   const kpi = (f, cls, ico, title, big, small, extra) => `
     <div class="pay-stat clickable ${cls} ${cur === f ? 'active' : ''}" onclick="payCard('${f}')">
       <div class="pay-kpiTop"><span>${title}</span><i class="pay-ico">${ico}</i></div>
