@@ -241,7 +241,7 @@ async function payInit() {
   const err = p.error || e.error || fu.error || pl.error
   if (err) {
     document.getElementById('pay-list').innerHTML =
-      '<tr><td colspan="12">Error: ' + esc(err.message) + '</td></tr>'
+      '<tr><td colspan="12">Error: ' + esc(err.message) + '<br>Please run the Payment SQL in Supabase.</td></tr>'
     return
   }
   payRows = p.data || []; payEntries = e.data || []; payFus = fu.data || []
@@ -431,79 +431,7 @@ function payFiltered() {
   })
 }
 
-// Fallback payRenderBills (also overridden cleanly by payment-dashboard.js)
-function payRenderBills() {
-  const all = payScope()
-  const sum = (a, fn) => a.reduce((s, r) => s + fn(r), 0)
-  const cur = document.getElementById('pay-filter').value
-  const pend = all.filter(r => ['pending', 'partial'].includes(payState(r)))
-  const od = all.filter(r => payState(r) === 'overdue')
-  const billed = sum(all, r => payNum(r.amount)), got = sum(all, payRecv)
-  const pct = billed ? Math.min(100, Math.round(got / billed * 100)) : 0
-  const kpi = (f, cls, ico, title, big, small, extra) => `
-    <div class="pay-stat clickable ${cls} ${cur === f ? 'active' : ''}" onclick="payCard('${f}')">
-      <div class="pay-kpiTop"><span>${title}</span><i class="pay-ico">${ico}</i></div>
-      <b>${big}</b><small>${small}</small>${extra || ''}
-    </div>`
-  document.getElementById('pay-stats').innerHTML =
-    kpi('all', '', '🧾', 'Total Billed', payMoney(billed), all.length + ' bills') +
-    kpi('paid', 'ok', '💰', 'Received', payMoney(got), pct + '% of billed collected', `<div class="pay-prog"><i style="width:${pct}%"></i></div>`) +
-    kpi('pending', 'warn', '⏳', 'Pending', payMoney(sum(pend, payBal)), pend.length + ' bills') +
-    kpi('overdue', 'bad', '⚠️', 'Overdue', payMoney(sum(od, payBal)), od.length + ' bills')
-
-  const table = document.getElementById('pay-list').closest('table')
-  table.classList.remove('pay-wide')
-  table.classList.add('pay-dash')
-  table.querySelector('thead').innerHTML = `<tr>
-    <th>Bill / Party</th><th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
-    <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
-    <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
-
-  const rows = payFiltered()
-  const list = document.getElementById('pay-list')
-  if (!rows.length) { list.innerHTML = '<tr><td colspan="12"><div class="empty" style="margin:8px">No payments found</div></td></tr>'; return }
-  const isAdmin = payIsAdmin()
-  list.innerHTML = rows.map(r => {
-    const s = payState(r)
-    const late = s === 'overdue' && r.due_date ? payDiff(r.due_date) : 0
-    const who = payUserName(r.assigned_to)
-    const pCn = payCnPending(r)
-    const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
-    const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
-    return `<tr>
-      <td><b>${esc(r.party)}</b><br><small class="ins-sub">${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}</small></td>
-      <td class="r">${payMoney(r.amount)}</td>
-      <td class="r">${payMoney(payCustRecv(r))}</td>
-      <td class="r">${payMoney(payInsRecv(r))}</td>
-      <td class="r">${payMoney(payTdsSum(r))}</td>
-      <td class="r">${payMoney(payTcsSum(r))}</td>
-      <td class="r">${payMoney(payCnApproved(r))}${approvers.length ? `<br><small class="ins-sub">By ${esc(approvers.join(', '))}</small>` : ''}${pCn ? `<br><small class="ins-amber">+${payMoney(pCn)} pending</small>` : ''}</td>
-      <td class="r"><b>${payMoney(payBal(r))}</b></td>
-      <td>${payFmt(r.due_date)}<br><small class="${late ? 'ins-red' : 'ins-sub'}">${late ? late + ' day' + (late === 1 ? '' : 's') + ' late' : (r.credit_days ? r.credit_days + ' days' : '')}</small></td>
-      <td><span class="pay-badge ${s}">${payLabel[s]}</span></td>
-      <td>${who ? `<span class="pay-who"><span class="pm-av pm-av-s">${esc(who.charAt(0).toUpperCase())}</span>${esc(who)}</span>` : '<span class="ins-sub">Unassigned</span>'}</td>
-      <td><div class="pay-acts">
-        ${payCanEntry(r) && s !== 'paid' ? `<button class="btn small" onclick="payEntryOpen('${r.id}')">+ Entry</button>` : ''}
-        <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
-        ${isAdmin ? `<div class="pay-more">
-          <button class="btn small light" type="button" onclick="payMoreToggle(this, event)">⋯</button>
-          <div class="pay-menu">
-            <button type="button" onclick="payTransferBillOpen('${r.id}')">Transfer</button>
-            <button type="button" onclick="payEdit('${r.id}')">Edit</button>
-            <button type="button" class="danger" onclick="payDelete('${r.id}')">Delete</button>
-          </div>
-        </div>` : ''}
-      </div></td>
-    </tr>`
-  }).join('') + `<tr class="pay-total"><td>Total (${rows.length})</td>
-      <td class="r">${payMoney(sum(rows, r => payNum(r.amount)))}</td>
-      <td class="r">${payMoney(sum(rows, payCustRecv))}</td>
-      <td class="r">${payMoney(sum(rows, payInsRecv))}</td>
-      <td class="r">${payMoney(sum(rows, payTdsSum))}</td>
-      <td class="r">${payMoney(sum(rows, payTcsSum))}</td>
-      <td class="r">${payMoney(sum(rows, payCnApproved))}</td>
-      <td class="r">${payMoney(sum(rows, payBal))}</td><td colspan="4"></td></tr>`
-}
+function payRenderBills() { /* overridden by payment-dashboard.js */ }
 
 function payCsv(lines, name) {
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
@@ -699,8 +627,78 @@ async function payFuSave(pid, fid) {
 }
 
 // ================= DEDICATED CREDIT NOTE SECTION =================
-<div class="card pay-cnCard"><div class="tableWrap"><table>
-      <thead><tr><th>Date</th><th>Bill / Party</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
+function payRenderCn() {
+  const root = document.getElementById('pay-v-cn')
+  if (!root) return
+  const scopeMap = new Map(payScope().map(r => [r.id, r]))
+  const allCn = payEntries
+    .filter(e => e.kind === 'credit_note' && scopeMap.has(e.payment_id))
+    .slice()
+
+  const stOf = e => e.cn_status || 'approved'
+  const isForMe = e => e.approver_id === payMe && (!e.requested_by || e.requested_by !== payMe)
+  const forMePend = allCn.filter(e => stOf(e) === 'pending' && isForMe(e))
+  const sentByMe = allCn.filter(e => e.requested_by === payMe)
+  const appr = allCn.filter(e => stOf(e) === 'approved')
+  const rej = allCn.filter(e => stOf(e) === 'rejected')
+  const sumAmt = arr => arr.reduce((s, e) => s + payNum(e.amount), 0)
+
+  const curFilter = payCnFilterVal
+  const term = payCnSearchVal.toLowerCase().trim()
+
+  const filtered = allCn.filter(e => {
+    const st = stOf(e)
+    if (curFilter === 'mine' && !(st === 'pending' && isForMe(e))) return false
+    else if (curFilter === 'sent' && e.requested_by !== payMe) return false
+    else if (['pending', 'approved', 'rejected'].includes(curFilter) && st !== curFilter) return false
+    if (term) {
+      const b = scopeMap.get(e.payment_id) || {}
+      const hay = [b.party, b.invoice_no, e.receipt_no, e.remark, payUserName(e.requested_by), payUserName(e.approver_id), e.approved_by_name].join(' ').toLowerCase()
+      if (!hay.includes(term)) return false
+    }
+    return true
+  }).sort((a, b) => {
+    const am = stOf(a) === 'pending' && isForMe(a) ? 0 : stOf(a) === 'pending' ? 1 : 2
+    const bm = stOf(b) === 'pending' && isForMe(b) ? 0 : stOf(b) === 'pending' ? 1 : 2
+    if (am !== bm) return am - bm
+    return String(b.created_at || '').localeCompare(String(a.created_at || ''))
+  })
+
+  root.innerHTML = `
+    <div class="pay-stats pay-stats4">
+      <div class="pay-stat warn clickable ${curFilter === 'mine' ? 'active' : ''}" onclick="payCnFilterVal='mine';payRenderCn()">
+        <div class="pay-kpiTop"><span>My CN Follow-ups</span><i class="pay-ico">🔔</i></div>
+        <b>${payMoney(sumAmt(forMePend))}</b><small>${forMePend.length} waiting in your name</small>
+      </div>
+      <div class="pay-stat clickable ${curFilter === 'sent' ? 'active' : ''}" onclick="payCnFilterVal='sent';payRenderCn()">
+        <div class="pay-kpiTop"><span>Requested By Me</span><i class="pay-ico">📤</i></div>
+        <b>${payMoney(sumAmt(sentByMe))}</b><small>${sentByMe.length} sent by you</small>
+      </div>
+      <div class="pay-stat ok clickable ${curFilter === 'approved' ? 'active' : ''}" onclick="payCnFilterVal='approved';payRenderCn()">
+        <div class="pay-kpiTop"><span>Approved</span><i class="pay-ico">✅</i></div>
+        <b>${payMoney(sumAmt(appr))}</b><small>${appr.length} approved</small>
+      </div>
+      <div class="pay-stat bad clickable ${curFilter === 'rejected' ? 'active' : ''}" onclick="payCnFilterVal='rejected';payRenderCn()">
+        <div class="pay-kpiTop"><span>Rejected</span><i class="pay-ico">❌</i></div>
+        <b>${payMoney(sumAmt(rej))}</b><small>${rej.length} rejected</small>
+      </div>
+    </div>
+
+    <div class="card pay-filters pay-cnFilters">
+      <input id="pay-cnSearch" value="${esc(payCnSearchVal)}" placeholder="Search by party, invoice, receipt no, remark or approver..." oninput="payCnSearchVal=this.value;payRenderCn()">
+      <select id="pay-cnFilter" onchange="payCnFilterVal=this.value;payRenderCn()">
+        <option value="all" ${curFilter === 'all' ? 'selected' : ''}>All Credit Notes</option>
+        <option value="mine" ${curFilter === 'mine' ? 'selected' : ''}>My Follow-ups (Mere Naam Ke)</option>
+        <option value="pending" ${curFilter === 'pending' ? 'selected' : ''}>All Pending</option>
+        <option value="sent" ${curFilter === 'sent' ? 'selected' : ''}>Requested By Me</option>
+        <option value="approved" ${curFilter === 'approved' ? 'selected' : ''}>Approved</option>
+        <option value="rejected" ${curFilter === 'rejected' ? 'selected' : ''}>Rejected</option>
+      </select>
+      <span class="ins-sub">${filtered.length} record${filtered.length === 1 ? '' : 's'}</span>
+    </div>
+
+    <div class="card pay-cnCard"><div class="tableWrap"><table>
+      <thead><tr><th>Date</th><th>Bill / Party</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         ${filtered.length ? filtered.map(e => {
           const b = scopeMap.get(e.payment_id) || {}
@@ -719,6 +717,7 @@ async function payFuSave(pid, fid) {
           return `<tr>
             <td>${payFmt(e.entry_date)}</td>
             <td><b>${esc(b.party || '-')}</b><br><small class="ins-sub">${esc(b.invoice_no || '-')} · ${esc(payPipeName(b.pipeline_id))}</small></td>
+            <td>${esc(e.receipt_no || '-')}</td>
             <td class="r"><b>${payMoney(e.amount)}</b></td>
             <td>${esc(e.remark || '-')}</td>
             <td>${esc(payUserName(e.requested_by) || '-')}</td>
@@ -730,9 +729,11 @@ async function payFuSave(pid, fid) {
               <button class="btn small light" onclick="payHistory('${e.payment_id}')">Ledger</button>
             </div></td>
           </tr>`
-        }).join('') : '<tr><td colspan="8"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
+        }).join('') : '<tr><td colspan="9"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
       </tbody>
     </table></div></div>`
+}
+
 // ================= LEDGER ENTRY & CREDIT NOTE APPROVAL =================
 function payEntryOpen(id) {
   const r = payRows.find(x => x.id === id); if (!r) return
@@ -770,29 +771,25 @@ function paySetKind(k) {
 }
 function payEntryKind() {
   const k = document.getElementById('pe-kind').value
-  const rc = payIsReceipt(k) // Sirf Customer & Insurance ke liye true
-  document.getElementById('pe-rnoBox').style.display = rc ? '' : 'none'
+  const rc = payIsReceipt(k)
+  document.getElementById('pe-rnoBox').style.display = ''
   document.getElementById('pe-modeBox').style.display = rc ? '' : 'none'
   document.getElementById('pe-appBox').style.display = k === 'credit_note' ? '' : 'none'
-  document.getElementById('pe-remarkBox').style.display = (rc || k === 'credit_note') ? '' : 'none'
+  document.getElementById('pe-remarkBox').style.display = ''
   document.getElementById('pe-remarkLbl').textContent = k === 'credit_note' ? 'Remark *' : 'Remark'
 }
-
 async function payEntrySave(id) {
   const r = payRows.find(x => x.id === id)
   const kind = document.getElementById('pe-kind').value
   const amount = Number(document.getElementById('pe-amt').value)
-  const rc = payIsReceipt(kind)
-  const rno = rc ? payVal('pe-rno') : ''
+  const rno = payVal('pe-rno')
   const remark = payVal('pe-remark')
   const avail = Math.max(payBal(r) - payCnPending(r), 0)
-
   if (!amount || amount <= 0) { showPopup('Incomplete form', 'Enter a valid amount', true); return }
-  if (rc && !rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
+  if (!rno) { showPopup('Incomplete form', 'Enter the receipt number', true); return }
   if (amount > avail) {
     showPopup('Invalid amount', 'Amount exceeds available balance (' + payMoney(avail) + ')', true); return
   }
-
   const isCn = kind === 'credit_note'
   let approverId = null
   if (isCn) {
@@ -801,12 +798,11 @@ async function payEntrySave(id) {
     if (!approverId) { showPopup('Approval required', 'Select another person to send Credit Note follow-up', true); return }
     if (approverId === payMe) { showPopup('Invalid approver', 'Credit Note must go to another person for approval', true); return }
   }
-
+  const rc = payIsReceipt(kind)
   const payload = {
-    payment_id: id, kind, amount,
-    receipt_no: rc ? rno : null,
+    payment_id: id, kind, amount, receipt_no: rno,
     mode: rc ? (document.getElementById('pe-mode').value || null) : null,
-    remark: (rc || isCn) ? (remark || null) : null,
+    remark: remark || null,
     entry_date: document.getElementById('pe-date').value || payToday()
   }
   if (isCn) {
@@ -814,7 +810,6 @@ async function payEntrySave(id) {
     payload.requested_by = payMe
     payload.approver_id = approverId
   }
-
   const { error } = await db.from('pay_entries').insert([payload])
   if (error) {
     const dup = /duplicate|unique/i.test(error.message)
@@ -824,11 +819,12 @@ async function payEntrySave(id) {
   payModalClose()
   showPopup(
     isCn ? 'Credit Note sent for approval' : (payKinds[kind].label + ' entry saved'),
-    isCn ? `${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno ? rno + ' · ' : ''}${payMoney(amount)}`,
+    isCn ? `${rno} · ${payMoney(amount)} · Follow-up sent to ${payUserName(approverId) || 'approver'}` : `${rno} · ${payMoney(amount)}`,
     false
   )
   payInit()
 }
+
 async function payCnDecide(eid, decision, pid) {
   const e = payEntries.find(x => x.id === eid)
   if (!e) return
