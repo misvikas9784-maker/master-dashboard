@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css?v=13">
   <link rel="stylesheet" href="insurance.css?v=10">
   <link rel="stylesheet" href="payment.css?v=9">
-  <link rel="stylesheet" href="pro.css?v=17">
+  <link rel="stylesheet" href="pro.css?v=19">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -28,11 +28,11 @@
 
         <div class="login-heroBody">
           <h2>Shivam Hyundai</h2>
-          <p class="login-tag">Smart Dealership Operations Hub — Bills, Credit Note Approvals, Insurance Renewals &amp; Team Tracking in one place.</p>
+          <p class="login-tag">Smart Dealership Operations Hub — Bills, Credit Note Approvals, Revenue Reports &amp; Insurance Renewals in one place.</p>
           <div class="login-feats">
             <div class="login-feat"><span>💳</span><div><b>Payment &amp; Ledger</b><small>Real-time bills, receipts &amp; reports</small></div></div>
             <div class="login-feat"><span>📝</span><div><b>Credit Note Approvals</b><small>Instant team follow-ups &amp; sign-off</small></div></div>
-            <div class="login-feat"><span>🛡️</span><div><b>Insurance Renewals</b><small>Automated 60/30/4-day reminders</small></div></div>
+            <div class="login-feat"><span>📊</span><div><b>DMS Revenue Analytics</b><small>Advisor, Work Type &amp; Insurer reports</small></div></div>
           </div>
         </div>
 
@@ -55,7 +55,8 @@
           <button type="button" class="eye" onclick="togglePass()">Show</button>
         </div>
 
-        <div class="login-row">
+        <div class="login-row" style="justify-content:space-between;align-items:center">
+          <button type="button" class="btn light small theme-btn" onclick="toggleTheme()">🌙 Dark</button>
           <a href="#" class="forgot" onclick="forgotPassword(); return false">Forgot password?</a>
         </div>
 
@@ -90,6 +91,7 @@
         <span>Shivam Hyundai <small class="madeby">Operations Portal · Made by Vikas Rawat</small></span>
       </div>
       <div class="userbox">
+        <button type="button" class="btn light small theme-btn" onclick="toggleTheme()">🌙 Dark</button>
         <span class="avatar" id="userAvatar">U</span>
         <div class="uinfo"><b id="userName">User</b><small id="userEmail"></small></div>
         <button class="btn light small" onclick="doLogout()">Logout</button>
@@ -100,6 +102,7 @@
       <button class="tab active" data-sec="forms" onclick="showSection('forms')">📋 Forms</button>
       <button class="tab" data-sec="insurance" onclick="showSection('insurance')">🛡️ Insurance</button>
       <button class="tab" data-sec="payment" onclick="showSection('payment')">💳 Payment Tracker</button>
+      <button class="tab" data-sec="revenue" id="tabRevenue" onclick="showSection('revenue')">📊 Revenue</button>
       <button class="tab" data-sec="users" id="tabUsers" style="display:none" onclick="showSection('users'); loadUsers()">👥 Users</button>
     </div>
 
@@ -334,6 +337,9 @@
       <div id="pay-v-settings" style="display:none"></div>
     </div>
 
+    <!-- ========== SECTION: REVENUE REPORT (revenue.js) ========== -->
+    <div class="section" id="sec-revenue" style="display:none"></div>
+
     <!-- ========== SECTION: USERS (users.js) ========== -->
     <div class="section" id="sec-users" style="display:none">
       <div class="top">
@@ -401,7 +407,7 @@
     <div class="footer">Shivam Hyundai · Made by Vikas Rawat</div>
   </div>
 
-  <script src="common.js?v=4"></script>
+  <script src="common.js?v=5"></script>
   <script src="forms.js?v=4"></script>
   <script src="users.js?v=9"></script>
   <script src="insurance.js?v=6"></script>
@@ -410,6 +416,7 @@
   <script src="payment-import.js?v=12"></script>
   <script src="payment-settings.js?v=3"></script>
   <script src="payment-dashboard.js?v=6"></script>
+  <script src="revenue.js?v=1"></script>
   <script>checkSession()</script>
 </body>
 </html>
