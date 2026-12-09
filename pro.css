@@ -602,3 +602,121 @@ th.c, td.c { text-align: center; }
   .us-two, .us-segs, .us-tools { grid-template-columns: 1fr; }
   #us-toasts { left: 14px; right: 14px; bottom: 14px; }
 }
+/* ================= FORM TEXT & INPUT VISIBILITY FIX ================= */
+#appBox .card,
+#formBox, #fillBox, #respBox, #formsList,
+#pay-formBox, #ins-formBox, #us-v-create,
+.ins-modalCard, .popup-card {
+  color: #0f172a;
+}
+
+/* Labels & headings inside all forms */
+#appBox label,
+#formBox label, #fillBox label, #respBox label,
+#pay-formBox label, #ins-formBox label,
+.ins-modalCard label {
+  color: #1e293b !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+
+.fillField > label {
+  color: #0f172a !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+}
+
+/* Form inputs: light-blue tint + sharp border + dark readable text */
+#appBox input:not([type="checkbox"]):not([type="radio"]),
+#appBox textarea,
+#appBox select,
+.ins-modalCard input:not([type="checkbox"]):not([type="radio"]),
+.ins-modalCard textarea,
+.ins-modalCard select,
+#resetBox input {
+  background: #f8fbff !important;
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+  border: 1.5px solid #bfd4ea !important;
+  opacity: 1 !important;
+}
+
+#appBox input:focus,
+#appBox textarea:focus,
+#appBox select:focus,
+.ins-modalCard input:focus,
+.ins-modalCard textarea:focus,
+.ins-modalCard select:focus {
+  background: #ffffff !important;
+  border-color: #0284c7 !important;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, .18) !important;
+}
+
+#appBox input:disabled,
+#appBox select:disabled,
+.ins-modalCard input:disabled {
+  background: #eaf2fb !important;
+  color: #334155 !important;
+  -webkit-text-fill-color: #334155 !important;
+}
+
+#appBox input::placeholder,
+#appBox textarea::placeholder,
+.ins-modalCard input::placeholder,
+.ins-modalCard textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+
+/* Fill Form cards & radio/checkbox options */
+#fillBox {
+  background: #eef5fc !important;
+  color: #0f172a !important;
+}
+#fillBox h3, #formBox h3, #respBox h3 {
+  color: #0f172a !important;
+}
+.fillField {
+  background: #ffffff;
+  border: 1px solid #d8e5f3;
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 14px !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+}
+.fieldRow {
+  background: #f4f9ff !important;
+  border: 1px solid #cde0f5 !important;
+  border-left: 4px solid #0ea5e9 !important;
+  color: #0f172a !important;
+}
+.optWrap {
+  background: #ffffff !important;
+  border: 1.5px dashed #7dd3fc !important;
+  color: #0f172a !important;
+}
+.choice {
+  background: #f8fbff !important;
+  color: #0f172a !important;
+  border: 1.5px solid #cbd5e1 !important;
+  font-weight: 600 !important;
+}
+.choice:hover {
+  background: #e0f2fe !important;
+  border-color: #0ea5e9 !important;
+}
+.choice input, .chk input, input[type="checkbox"], input[type="radio"] {
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  flex: none;
+  accent-color: #0284c7;
+}
+.chk {
+  color: #0f172a !important;
+  font-weight: 600;
+}
+.ins-note, .ins-sub {
+  color: #475569 !important;
+}
