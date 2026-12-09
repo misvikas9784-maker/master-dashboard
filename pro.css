@@ -476,3 +476,64 @@ table.pay-dash { min-width: 980px !important; }
   border-radius: 0 0 12px 12px !important; padding: 0 !important; overflow-x: auto;
 }
 #pay-v-follow .pay-filters { margin-bottom: 16px !important; }
+/* ================= PAYMENT TRACKER: CLEAN POLISH ================= */
+#sec-payment .pay-bar {
+  margin-bottom: 20px !important;
+  gap: 14px;
+}
+#sec-payment .pay-stat {
+  padding: 18px 20px;
+  border-radius: 14px;
+  transition: border-color .15s, background .15s;
+}
+#sec-payment .pay-stat b {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.3px;
+}
+
+/* Badges hamesha clean 1-line pill rahein */
+#sec-payment .pay-badge {
+  white-space: nowrap !important;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+/* Bills table: clean breathing room & aligned numbers */
+#pay-v-bills table.pay-dash {
+  min-width: 1180px !important;
+  font-variant-numeric: tabular-nums;
+}
+#pay-v-bills table.pay-dash th {
+  padding: 12px 14px;
+  font-size: 11px;
+  letter-spacing: .6px;
+}
+#pay-v-bills table.pay-dash td {
+  padding: 13px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#pay-v-bills table.pay-dash td:first-child {
+  min-width: 190px;
+}
+#pay-v-bills .pay-who {
+  white-space: nowrap !important;
+  max-width: none;
+}
+
+/* Credit Notes & Follow-up tables bhi same crisp spacing lein */
+#pay-v-cn table th, #pay-v-cn table td,
+#pay-followBody table th, #pay-followBody table td,
+#pay-v-report table th, #pay-v-report table td {
+  padding: 12px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#pay-v-cn .pay-who {
+  white-space: nowrap !important;
+  max-width: none;
+}
