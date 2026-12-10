@@ -1,5 +1,101 @@
-// ================= PAYMENT: DASHBOARD LAYOUT (overrides payRenderBills from payment.js) =================
+// ================= PAYMENT: DASHBOARD LAYOUT (with Select All & Bulk Delete / Transfer) =================
 // Loaded after payment.js and payment-settings.js.
+
+const paySelectedIds = () => [...document.querySelectorAll('.pay-rowChk:checked')].map(c => c.value)
+
+function payToggleAllBills(checked) {
+  document.querySelectorAll('.pay-rowChk').forEach(c => { c.checked = checked })
+  payBulkSync()
+}
+
+function payBulkClear() {
+  const all = document.getElementById('pay-selAll')
+  if (all) { all.checked = false; all.indeterminate = false }
+  payToggleAllBills(false)
+}
+
+function payBulkSync() {
+  const chks = [...document.querySelectorAll('.pay-rowChk')]
+  const sel = chks.filter(c => c.checked)
+  const all = document.getElementById('pay-selAll')
+  if (all) {
+    all.checked = chks.length > 0 && sel.length === chks.length
+    all.indeterminate = sel.length > 0 && sel.length < chks.length
+  }
+  const bar = document.getElementById('pay-bulkBar')
+  if (!bar) return
+  if (!sel.length || !payIsAdmin()) { bar.style.display = 'none'; bar.innerHTML = ''; return }
+  bar.style.display = 'flex'
+  bar.innerHTML = `
+    <div><b>${sel.length}</b> bill${sel.length === 1 ? '' : 's'} selected</div>
+    <div class="pay-acts">
+      <button type="button" class="btn small light" onclick="payBulkClear()">Clear</button>
+      <button type="button" class="btn small light" onclick="payBulkTransferOpen()">⇄ Transfer (${sel.length})</button>
+      <button type="button" class="btn small danger" onclick="payBulkDelete()">🗑️ Delete Selected (${sel.length})</button>
+    </div>`
+}
+
+async function payBulkDelete() {
+  if (!payIsAdmin()) return
+  const ids = paySelectedIds()
+  if (!ids.length) return
+  if (!confirm(`Delete ${ids.length} selected bill${ids.length === 1 ? '' : 's'}? Their entries and follow-ups will also be deleted.`)) return
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await db.from('pay_payments').delete().in('id', ids.slice(i, i + 100))
+    if (error) { showPopup('Delete failed', error.message, true); return }
+  }
+  showPopup('Bills deleted', `${ids.length} bill${ids.length === 1 ? '' : 's'} deleted.`, false)
+  payInit()
+}
+
+function payBulkTransferOpen() {
+  if (!payIsAdmin()) return
+  const ids = paySelectedIds()
+  if (!ids.length) return
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>⇄ Bulk Transfer (${ids.length} Bill${ids.length === 1 ? '' : 's'})</h3>
+    <p class="ins-note">Selected bills will be assigned to the chosen user / outlet.</p>
+    <div class="ins-grid2">
+      <div><label>Target Outlet / Pipeline</label>
+        <select id="bt-pipe">
+          <option value="keep">Keep in current pipeline</option>
+          <option value="remove">Remove from pipeline (No pipeline)</option>
+          ${payPipes.map(p => `<option value="${p.id}">Move to: ${esc(p.name)}</option>`).join('')}
+        </select></div>
+      <div><label>Transfer To User *</label>
+        <select id="bt-user">${payUserOptions('', '-- Select User --')}</select></div>
+    </div>
+    <div class="pay-acts">
+      <button class="btn" onclick="payBulkTransferSave()">Confirm Transfer</button>
+      <button class="btn light" onclick="payModalClose()">Cancel</button>
+    </div>`
+  document.getElementById('pay-modal').style.display = 'flex'
+}
+
+async function payBulkTransferSave() {
+  const ids = paySelectedIds()
+  const pipe = document.getElementById('bt-pipe').value
+  const uid = document.getElementById('bt-user').value || null
+  if (!uid) { showPopup('Select user', 'Please choose a user to transfer bills to', true); return }
+  const patch = { assigned_to: uid }
+  if (pipe === 'remove') patch.pipeline_id = null
+  else if (pipe !== 'keep') patch.pipeline_id = pipe
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await db.from('pay_payments').update(patch).in('id', ids.slice(i, i + 100))
+    if (error) { showPopup('Transfer failed', error.message, true); return }
+  }
+  const pids = pipe === 'remove' ? []
+    : pipe !== 'keep' ? [pipe]
+    : [...new Set(payRows.filter(r => ids.includes(r.id)).map(r => r.pipeline_id).filter(Boolean))]
+  if (pids.length) {
+    await db.from('pay_pipeline_access')
+      .upsert(pids.map(p => ({ pipeline_id: p, user_id: uid })), { onConflict: 'pipeline_id,user_id', ignoreDuplicates: true })
+  }
+  if (typeof payEnsureModule === 'function') await payEnsureModule(uid)
+  payModalClose()
+  showPopup('Bulk transfer complete', `${ids.length} bill${ids.length === 1 ? '' : 's'} assigned to ${payUserName(uid) || 'user'}.`, false)
+  payInit()
+}
 
 function payRenderBills() {
   const all = payScope()
@@ -22,18 +118,33 @@ function payRenderBills() {
     kpi('pending', 'warn', '⏳', 'Pending', payMoney(sum(pend, payBal)), pend.length + ' bills') +
     kpi('overdue', 'bad', '⚠️', 'Overdue', payMoney(sum(od, payBal)), od.length + ' bills')
 
+  const isAdmin = payIsAdmin()
   const table = document.getElementById('pay-list').closest('table')
+  const tableCard = table.closest('.card')
+  let bar = document.getElementById('pay-bulkBar')
+  if (!bar && tableCard && tableCard.parentNode) {
+    bar = document.createElement('div')
+    bar.id = 'pay-bulkBar'
+    bar.className = 'card'
+    bar.style.cssText = 'display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;margin-bottom:10px;border-left:4px solid var(--accent);'
+    tableCard.parentNode.insertBefore(bar, tableCard)
+  }
+
   table.classList.remove('pay-wide')
   table.classList.add('pay-dash')
   table.querySelector('thead').innerHTML = `<tr>
+    ${isAdmin ? '<th style="width:36px"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
     <th>Bill / Party</th><th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
     <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
     <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
 
   const rows = payFiltered()
   const list = document.getElementById('pay-list')
-  if (!rows.length) { list.innerHTML = '<tr><td colspan="12"><div class="empty" style="margin:8px">No payments found</div></td></tr>'; return }
-  const isAdmin = payIsAdmin()
+  if (!rows.length) {
+    if (bar) bar.style.display = 'none'
+    list.innerHTML = `<tr><td colspan="${isAdmin ? 13 : 12}"><div class="empty" style="margin:8px">No payments found</div></td></tr>`
+    return
+  }
 
   list.innerHTML = rows.map(r => {
     const s = payState(r)
@@ -43,6 +154,7 @@ function payRenderBills() {
     const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
     const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
     return `<tr>
+      ${isAdmin ? `<td><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
       <td><b>${esc(r.party)}</b><br><small class="ins-sub">${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}</small></td>
       <td class="r">${payMoney(r.amount)}</td>
       <td class="r">${payMoney(payCustRecv(r))}</td>
@@ -67,7 +179,7 @@ function payRenderBills() {
         </div>` : ''}
       </div></td>
     </tr>`
-  }).join('') + `<tr class="pay-total"><td>Total (${rows.length})</td>
+  }).join('') + `<tr class="pay-total">${isAdmin ? '<td></td>' : ''}<td>Total (${rows.length})</td>
       <td class="r">${payMoney(sum(rows, r => payNum(r.amount)))}</td>
       <td class="r">${payMoney(sum(rows, payCustRecv))}</td>
       <td class="r">${payMoney(sum(rows, payInsRecv))}</td>
@@ -75,4 +187,5 @@ function payRenderBills() {
       <td class="r">${payMoney(sum(rows, payTcsSum))}</td>
       <td class="r">${payMoney(sum(rows, payCnApproved))}</td>
       <td class="r">${payMoney(sum(rows, payBal))}</td><td colspan="4"></td></tr>`
+  payBulkSync()
 }
