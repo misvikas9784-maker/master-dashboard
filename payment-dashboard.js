@@ -2,7 +2,8 @@
 // Loaded after payment.js and payment-settings.js.
 
 (function injectPayCompactStyles() {
-  if (document.getElementById('pay-dash-compact-css')) return
+  const old = document.getElementById('pay-dash-compact-css')
+  if (old) old.remove()
   const st = document.createElement('style')
   st.id = 'pay-dash-compact-css'
   st.textContent = `
@@ -32,56 +33,84 @@
       line-height: 1.2;
       white-space: nowrap;
     }
-    table.pay-dash th,
-    table.pay-dash td {
-      padding: 5px 7px !important;
-      vertical-align: middle;
-      white-space: nowrap;
-      font-size: 12.5px;
-      line-height: 1.25;
+    #pay-v-bills table.pay-dash {
+      width: 100% !important;
+      table-layout: auto !important;
+      border-collapse: collapse !important;
     }
-    table.pay-dash th.pay-chkCol,
-    table.pay-dash td.pay-chkCol {
-      width: 24px;
-      min-width: 24px;
-      padding: 4px 4px 4px 8px !important;
-      text-align: center;
+    #pay-v-bills table.pay-dash th,
+    #pay-v-bills table.pay-dash td {
+      width: auto !important;
+      padding: 6px 8px !important;
+      vertical-align: middle !important;
+      white-space: nowrap !important;
+      font-size: 12.5px !important;
+      line-height: 1.25 !important;
     }
-    table.pay-dash .pay-chkCol input[type="checkbox"] {
-      margin: 0;
-      vertical-align: middle;
+    #pay-v-bills table.pay-dash th:not(.r):not(.pay-chkCol),
+    #pay-v-bills table.pay-dash td:not(.r):not(.pay-chkCol) {
+      text-align: left !important;
+    }
+    #pay-v-bills table.pay-dash th.r,
+    #pay-v-bills table.pay-dash td.r {
+      text-align: right !important;
+    }
+    #pay-v-bills table.pay-dash th.pay-chkCol,
+    #pay-v-bills table.pay-dash td.pay-chkCol {
+      width: 28px !important;
+      min-width: 28px !important;
+      max-width: 28px !important;
+      padding: 6px 6px 6px 10px !important;
+      text-align: center !important;
+    }
+    #pay-v-bills table.pay-dash .pay-chkCol input[type="checkbox"] {
+      width: 15px !important;
+      height: 15px !important;
+      min-width: 15px !important;
+      max-width: 15px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      display: inline-block !important;
+      vertical-align: middle !important;
       cursor: pointer;
     }
-    table.pay-dash .pay-ell {
+    #pay-v-bills table.pay-dash small,
+    #pay-v-bills table.pay-dash .ins-sub,
+    #pay-v-bills table.pay-dash .ins-red,
+    #pay-v-bills table.pay-dash .ins-amber {
+      display: inline !important;
+      white-space: nowrap !important;
+    }
+    #pay-v-bills table.pay-dash .pay-ell {
       display: inline-block;
-      max-width: 170px;
+      max-width: 200px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
     }
-    table.pay-dash .pay-ell-sm {
+    #pay-v-bills table.pay-dash .pay-ell-sm {
       display: inline-block;
-      max-width: 120px;
+      max-width: 140px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
     }
-    table.pay-dash .pay-who {
+    #pay-v-bills table.pay-dash .pay-who {
       display: inline-flex;
       align-items: center;
       gap: 5px;
       white-space: nowrap;
     }
-    table.pay-dash .pay-acts {
+    #pay-v-bills table.pay-dash .pay-acts {
       display: inline-flex;
       align-items: center;
       gap: 4px;
       flex-wrap: nowrap;
       white-space: nowrap;
     }
-    table.pay-dash .pay-acts .btn.small {
+    #pay-v-bills table.pay-dash .pay-acts .btn.small {
       padding: 3px 7px;
       font-size: 11.5px;
       line-height: 1.2;
