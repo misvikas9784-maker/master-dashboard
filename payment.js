@@ -1,6 +1,6 @@
 // ================= PAYMENT TRACKER (bills / follow-ups / credit notes / report) =================
 let payRows = [], payEntries = [], payFus = [], payUsers = [], payPipes = [], payAccess = [], paySyncs = []
-let payEditId = null, payView = 'bills', payPipe = 'all', payMe = null
+let payEditId = null, payView = 'bills', payPipe = 'all', payMe = null, payMeName = ''
 let payUIBuilt = false, payLoaded = false, paySyncTried = false
 let payCnFilterVal = 'all', payCnSearchVal = '', payMenuBound = false
 
@@ -91,9 +91,9 @@ const PAY_FIELDS = [
   { k: 'bill_date', id: 'pay-billdate', label: 'Bill Date', type: 'date', sec: 'Bill Details', sample: '25/11/2026',
     alias: ['billdate', 'invoicedate', 'date'] },
   { k: 'party', id: 'pay-party', label: 'Party / Customer Name', req: true, sec: 'Bill Details', ph: 'Name', sample: 'Ramesh Traders',
-    alias: ['party', 'partyname', 'customername', 'customer', 'name', 'client'] },
+    alias: ['party', 'partyname', 'customername', 'custname', 'customer', 'name', 'client'] },
   { k: 'amount', id: 'pay-amount', label: 'Bill Amount (₹)', type: 'number', req: true, sec: 'Bill Details', ph: '0', sample: 15000,
-    alias: ['billamount', 'amount', 'total', 'totalamount', 'invoiceamount'] },
+    alias: ['billamount', 'billamt', 'amount', 'amt', 'totalamt', 'total', 'totalamount', 'invoiceamount', 'invoiceamt', 'netamt', 'netamount', 'grandtotal'] },
   { k: 'received', id: 'pay-received', label: 'Amount Received (₹)', type: 'number', sec: 'Payment Terms', ph: '0', sample: 0,
     alias: ['amountreceived', 'received', 'paid', 'paidamount'] },
   { k: 'credit_days', id: 'pay-days', label: 'Credit Days', type: 'number', sec: 'Payment Terms', ph: 'e.g. 30', sample: 30,
@@ -237,7 +237,12 @@ async function paySyncPaidStatus(paymentId) {
 }
 
 // ---------- users / pipelines / team ----------
-const payUserName = id => { const u = payUsers.find(x => x.id === id); return u ? (u.full_name || u.email) : '' }
+const payUserName = id => {
+  const u = payUsers.find(x => x.id === id)
+  if (u) return u.full_name || u.email || ''
+  if (id && id === payMe && payMeName) return payMeName
+  return ''
+}
 const payPipeName = id => { const p = payPipes.find(x => x.id === id); return p ? p.name : '-' }
 function payUserOptions(sel, first) {
   return `<option value="">${first || '-- None --'}</option>` +
@@ -301,6 +306,7 @@ async function payInit() {
   payBuildUI()
   const { data: { user } } = await db.auth.getUser()
   payMe = user ? user.id : null
+  payMeName = user ? ((user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || user.email || '') : ''
   const [p, e, fu, u, pl, ac, sy] = await Promise.all([
     db.from('pay_payments').select('*').order('created_at', { ascending: false }),
     db.from('pay_entries').select('*').order('created_at'),
@@ -316,6 +322,7 @@ async function payInit() {
       '<tr><td colspan="12">Error: ' + esc(err.message) + '<br>Please run the Payment SQL in Supabase.</td></tr>'
     return
   }
+  if (u.error) console.warn('app_users load error:', u.error.message)
   payRows = p.data || []; payEntries = e.data || []; payFus = fu.data || []
   payUsers = u.data || []; payPipes = pl.data || []; payAccess = ac.data || []
   paySyncs = sy.error ? [] : (sy.data || [])
@@ -925,7 +932,7 @@ async function payCnDecide(eid, decision, pid) {
   }
   const label = decision === 'approved' ? 'Yes (Approve)' : 'Reject'
   if (!confirm(`${label} Credit Note of ${payMoney(e.amount)}?`)) return
-  const meName = payUserName(payMe) || 'User'
+  const meName = payUserName(payMe) || payMeName || 'User'
   const { data, error } = await db.from('pay_entries').update({
     cn_status: decision,
     approved_by: payMe,
