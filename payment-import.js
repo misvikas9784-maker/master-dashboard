@@ -139,6 +139,7 @@ function payImpPipe() {
   document.getElementById('pi-days').value = p && p.default_days ? p.default_days : ''
   const team = pid ? payTeam(pid) : []
   document.querySelectorAll('.pi-user').forEach(c => { c.checked = team.includes(c.value) })
+  payDdSync('pi-userDd')
   payImpSel()
 }
 
@@ -165,11 +166,8 @@ function payImportOpen(defaultMode) {
     : `<div><label>Outlet / Pipeline</label><input value="${esc(payPipeName(payPipe))}" disabled><input type="hidden" id="pi-pipe" value="${payPipe}"></div>`
 
   const assignBox = payIsAdmin() ? `
-    <label>Assign To (select one or more users; bills are split equally)</label>
-    <div class="pm-pick" style="max-height:125px;overflow:auto;margin:6px 0 4px">
-      ${payUsers.length ? payUsers.map(u => `<label class="pm-pickItem"><input type="checkbox" class="pi-user" value="${u.id}" onchange="payImpSel()"> ${esc(u.full_name || u.email)}${u.role === 'admin' ? ' (Admin)' : ''}</label>`).join('')
-        : '<small class="ins-sub">No users. Create them in the Users tab.</small>'}
-    </div>` : ''
+    <label>Assign To (select users from dropdown; bills split equally)</label>
+    ${payUserDropdownHtml('pi-userDd', 'pi-user', '-- Auto (pipeline team) --', 'payImpSel()')}` : ''
 
   const savedSheets = (paySyncs || []).filter(s => payPipe === 'all' || s.pipeline_id === payPipe)
   const savedSheetsHtml = savedSheets.length ? `
