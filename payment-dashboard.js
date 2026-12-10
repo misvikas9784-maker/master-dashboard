@@ -57,10 +57,10 @@ function payRenderBills() {
       <td><div class="pay-acts">
         ${payCanEntry(r) && s !== 'paid' ? `<button class="btn small" onclick="payEntryOpen('${r.id}')">+ Entry</button>` : ''}
         <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
-        ${isAdmin ? `<div class="pay-more">
+        ${isAdmin ? `<button class="btn small light" onclick="payTransferBillOpen('${r.id}')" title="Transfer bill">⇄ Transfer</button>
+        <div class="pay-more">
           <button class="btn small light" type="button" onclick="payMoreToggle(this, event)">⋯</button>
           <div class="pay-menu">
-            <button type="button" onclick="payTransferBillOpen('${r.id}')">Transfer</button>
             <button type="button" onclick="payEdit('${r.id}')">Edit</button>
             <button type="button" class="danger" onclick="payDelete('${r.id}')">Delete</button>
           </div>
