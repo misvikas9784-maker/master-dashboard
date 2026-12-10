@@ -43,10 +43,7 @@ function payRenderSettings() {
         <div><label>Google Sheet CSV Link (optional)</label><input id="pay-newSyUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
       </div>
       <label>Team Members (only selected users can access this pipeline)</label>
-      <div class="pm-pick">${payUsers.length ? payUsers.map(u => `
-        <label class="pm-pickItem"><input type="checkbox" class="pay-newTeam" value="${u.id}">
-          <span class="pm-av">${payInitial(u)}</span> ${payULabel(u)}</label>`).join('')
-        : '<small class="ins-sub">Create users in the Users tab first.</small>'}</div>
+      <div style="margin:6px 0 14px">${payUserDropdownHtml('ps-teamDd', 'pay-newTeam', '-- Select Team Members --', '')}</div>
       <button class="btn" onclick="payCreatePipe()">Create Pipeline</button>
     </div>` : ''
 
