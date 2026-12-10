@@ -1,4 +1,4 @@
-// ================= PAYMENT SETTINGS (pipelines, team access, transfer, Google Sheet sync) =================
+// ================= PAYMENT SETTINGS (3-outlet pipelines, team access, transfer modal, sheet sync) =================
 let payNewOpen = false
 let paySyncPreviewCache = {}
 
@@ -20,23 +20,29 @@ function payRenderSettings() {
   if (!payIsAdmin()) { root.innerHTML = ''; return }
 
   const unpaidOf = (pid, uid) => payRows.filter(r => r.pipeline_id === pid && r.assigned_to === uid && payState(r) !== 'paid').length
-  const pipeOpts = payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
 
   const head = `
     <div class="pm-head">
-      <div><h3>Pipelines</h3><small class="ins-sub">Each pipeline has its own team. Only the team members can see its bills.</small></div>
-      <button class="btn" onclick="payNewToggle()">${payNewOpen ? 'Cancel' : '+ New Pipeline'}</button>
+      <div>
+        <h3>Outlets &amp; Pipelines</h3>
+        <small class="ins-sub">Create a pipeline for each outlet. Users only see the pipelines and bills assigned to them.</small>
+      </div>
+      <div class="pm-headBtns">
+        <button class="btn light" onclick="payTransferModalOpen()">🔄 Transfer Bills</button>
+        <button class="btn light" onclick="payImportOpen('sheet')">📊 Sheet Sync</button>
+        <button class="btn" onclick="payNewToggle()">${payNewOpen ? 'Cancel' : '+ New Pipeline'}</button>
+      </div>
     </div>`
 
   const createPanel = payNewOpen ? `
     <div class="card pm-create">
+      <h3 style="margin-bottom:12px">Create New Outlet / Pipeline</h3>
       <div class="pay-grid">
-        <div><label>Pipeline Name *</label><input id="pay-newPipe" placeholder="e.g. Insurance Dues"></div>
+        <div><label>Pipeline / Outlet Name *</label><input id="pay-newPipe" placeholder="e.g. Outlet 1 - Sales"></div>
         <div><label>Credit Days (default)</label><input id="pay-newDays" type="number" placeholder="e.g. 30"></div>
-        <div><label>Google Sheet Sync Name (optional)</label><input id="pay-newSyName" placeholder="e.g. Monthly Sheet"></div>
-        <div><label>Published CSV Link (optional)</label><input id="pay-newSyUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
+        <div><label>Google Sheet CSV Link (optional)</label><input id="pay-newSyUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
       </div>
-      <label>Team (new bills are split equally among them)</label>
+      <label>Team Members (only selected users can access this pipeline)</label>
       <div class="pm-pick">${payUsers.length ? payUsers.map(u => `
         <label class="pm-pickItem"><input type="checkbox" class="pay-newTeam" value="${u.id}">
           <span class="pm-av">${payInitial(u)}</span> ${payULabel(u)}</label>`).join('')
@@ -50,25 +56,34 @@ function payRenderSettings() {
     const none = bills.filter(r => !r.assigned_to && payState(r) !== 'paid').length
     const team = payAccess.filter(a => a.pipeline_id === p.id).map(a => payUsers.find(u => u.id === a.user_id)).filter(Boolean)
     const rest = payUsers.filter(u => !team.some(t => t.id === u.id))
+    const pipeSyncs = paySyncs.filter(s => s.pipeline_id === p.id)
+
     return `
     <div class="card pm-card">
       <div class="pm-top">
         <div>
           <div class="pm-name">${esc(p.name)}</div>
-          <span class="pm-chip">${p.default_days ? p.default_days + ' days credit' : 'No default credit'}</span>
+          <div class="pm-chips">
+            <span class="pm-chip">${p.default_days ? p.default_days + ' days credit' : 'No default credit'}</span>
+            ${pipeSyncs.map(s => `<span class="pm-chip pm-chip-blue">📊 ${esc(s.name)}</span>`).join('')}
+          </div>
         </div>
         <div class="pm-actions">
+          <button class="btn small light" onclick="payTransferModalOpen('${p.id}')" title="Transfer bills of this pipeline">🔄 Transfer</button>
+          ${pipeSyncs.length ? `<button class="btn small" onclick="paySyncRun('${pipeSyncs[0].id}')">Sync</button>` : ''}
           <button class="btn small light" onclick="payRenamePipe('${p.id}')">Rename</button>
-          <button class="btn small light" onclick="payPipeDays('${p.id}')">Credit days</button>
+          <button class="btn small light" onclick="payPipeDays('${p.id}')">Days</button>
           <button class="btn small danger" onclick="payDeletePipe('${p.id}')">Delete</button>
         </div>
       </div>
+
       <div class="pm-stats">
         <div><b>${bills.length}</b><span>Bills</span></div>
         <div><b>${unpaid}</b><span>Unpaid</span></div>
         <div><b class="${none ? 'pm-warn' : ''}">${none}</b><span>Unassigned</span></div>
         <div><b>${team.length}</b><span>Team</span></div>
       </div>
+
       <div class="pm-sec">Team &amp; Access</div>
       <div class="pm-members">
         ${team.length ? team.map(u => `
@@ -79,82 +94,96 @@ function payRenderSettings() {
           </div>`).join('')
           : '<div class="pm-empty">No one has access yet. Add a user below.</div>'}
       </div>
+
       <div class="pm-add">
-        <select id="pm-sel-${p.id}"><option value="">Add a user...</option>
+        <select id="pm-sel-${p.id}"><option value="">Add a user to team...</option>
           ${rest.map(u => `<option value="${u.id}">${payULabel(u)}</option>`).join('')}</select>
-        <button class="btn small" onclick="payAddMember('${p.id}')">Add</button>
+        <button class="btn small" onclick="payAddMember('${p.id}')">+ Add</button>
       </div>
-      ${none ? `<button class="btn small light" style="margin-top:12px" onclick="payDistribute('${p.id}')">Distribute ${none} unassigned bills to the team</button>` : ''}
+
+      ${none ? `<button class="btn small light" style="margin-top:12px;width:100%" onclick="payDistribute('${p.id}')">⚡ Distribute ${none} unassigned bills to team</button>` : ''}
     </div>`
-  }).join('') : '<div class="empty">No pipelines yet. Click "+ New Pipeline" to create one.</div>'
+  }).join('') : '<div class="empty">No pipelines yet. Click "+ New Pipeline" to create one for each outlet.</div>'
 
-  // ----- Google Sheet sync (requires a created pipeline + [Confirm] before applying changes) -----
-  const syncList = paySyncs.length ? paySyncs.map(s => `
-    <div class="pm-member">
-      <div class="pm-mname"><b>${esc(s.name)}</b>
-        <small class="ins-sub">${esc(payPipeName(s.pipeline_id))} · ${s.credit_days ? s.credit_days + ' days credit · ' : ''}${s.confirmed ? 'Confirmed' : 'Pending Confirm'}</small>
-        <small class="ins-sub">${s.last_sync ? 'Last sync: ' + new Date(s.last_sync).toLocaleString() + ' · ' + esc(s.last_result || '') : 'Never synced'}</small></div>
-      <button class="btn small" onclick="paySyncRun('${s.id}')">Sync (Confirm)</button>
-      <button class="pm-x" title="Delete" onclick="paySyncDelete('${s.id}')">✕</button>
-    </div>`).join('') : '<div class="pm-empty">No Google Sheet connected yet.</div>'
-
-  const syncCard = `
+  const syncList = paySyncs.length ? `
     <div class="card pm-card" style="margin-top:18px">
-      <div class="pm-top"><div><div class="pm-name">Google Sheet Sync</div>
-        <small class="ins-sub">Sync is linked to a created Pipeline and only applies after you click [Confirm].</small></div></div>
-      <div class="pm-members" style="margin-top:14px">${syncList}</div>
-      ${payPipes.length ? `<details class="pm-details" style="margin-top:14px">
-        <summary>+ Connect a Google Sheet</summary>
-        <ol class="ins-note" style="padding-left:18px;line-height:1.8">
-          <li>Put headings in the first row of the sheet (use the Import template headings).</li>
-          <li>In Google Sheets: <b>File &gt; Share &gt; Publish to web</b>, choose the sheet tab and <b>Comma-separated values (.csv)</b>, then click <b>Publish</b>.</li>
-          <li>Select the created Pipeline and paste the CSV link below.</li>
-        </ol>
-        <div class="pay-grid">
-          <div><label>Name *</label><input id="sy-name" placeholder="e.g. Insurance billing sheet"></div>
-          <div><label>Published CSV link *</label><input id="sy-url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
-          <div><label>Pipeline *</label><select id="sy-pipe" onchange="paySyncPipe()"><option value="">-- Select Pipeline --</option>${pipeOpts}</select></div>
-          <div><label>Credit Days</label><input id="sy-days" type="number" placeholder="e.g. 30"></div>
+      <div class="pm-top" style="margin-bottom:12px">
+        <div>
+          <div class="pm-name">Connected Google Sheets</div>
+          <small class="ins-sub">Manage saved sheet connections. You can also sync or add new sheets directly from "Import Billing".</small>
         </div>
-        <label>Assign To (bills are split equally; leave empty to use the pipeline team)</label>
-        <div class="pm-pick">${payUsers.map(u => `<label class="pm-pickItem"><input type="checkbox" class="sy-user" value="${u.id}"> ${payULabel(u)}</label>`).join('')}</div>
-        <button class="btn" onclick="paySyncAdd()">Save Sheet</button>
-      </details>` : '<p class="ins-note" style="margin-top:12px">Create a pipeline first to connect Google Sheet Sync.</p>'}
-    </div>`
+        <button class="btn small light" onclick="payImportOpen('sheet')">+ Connect / Import Sheet</button>
+      </div>
+      <div class="pm-members">
+        ${paySyncs.map(s => `
+          <div class="pm-member">
+            <div class="pm-mname">
+              <b>${esc(s.name)}</b>
+              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))} · ${s.credit_days ? s.credit_days + ' days credit · ' : ''}${s.last_sync ? 'Last sync: ' + new Date(s.last_sync).toLocaleString() : 'Never synced'}</small>
+              ${s.last_result ? `<small class="ins-sub">${esc(s.last_result)}</small>` : ''}
+            </div>
+            <button class="btn small" onclick="paySyncRun('${s.id}')">🔄 Sync (Confirm)</button>
+            <button class="pm-x" title="Disconnect" onclick="paySyncDelete('${s.id}')">✕</button>
+          </div>`).join('')}
+      </div>
+    </div>` : ''
 
-  const transfer = `
-    <details class="card pm-details">
-      <summary>Transfer bills (or remove from pipeline)</summary>
-      <p class="ins-note">Move one user's bills to another user, or remove them from a pipeline and assign to a user.</p>
-      <div class="pay-grid">
-        <div><label>From User *</label><select id="tr-from"><option value="">-- Select --</option>
+  root.innerHTML = head + createPanel + '<div class="pm-grid">' + cards + '</div>' + syncList
+}
+
+// ---------- clean Transfer Modal ----------
+function payTransferModalOpen(presetPipeId) {
+  const pipeOpts = payPipes.map(p => `<option value="${p.id}" ${p.id === presetPipeId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>🔄 Transfer Bills</h3>
+    <p class="ins-note">Move bills cleanly from one user to another, or move them across outlet pipelines.</p>
+    <div class="ins-grid2">
+      <div><label>From User *</label>
+        <select id="tr-from" onchange="payTransferPreview()"><option value="">-- Select User --</option>
           ${payUsers.map(u => `<option value="${u.id}">${payULabel(u)}</option>`).join('')}</select></div>
-        <div><label>To User *</label><select id="tr-to"><option value="">-- Select --</option>
-          <option value="split">Split equally among the pipeline team</option>
+      <div><label>Source Outlet / Pipeline</label>
+        <select id="tr-pipe" onchange="payTransferPreview()"><option value="">All pipelines</option>${pipeOpts}</select></div>
+      <div><label>Transfer To *</label>
+        <select id="tr-to"><option value="">-- Select Target --</option>
+          <option value="split">⚡ Split equally among pipeline team</option>
           ${payUsers.map(u => `<option value="${u.id}">${payULabel(u)}</option>`).join('')}</select></div>
-        <div><label>Source Pipeline</label><select id="tr-pipe"><option value="">All pipelines</option>${pipeOpts}</select></div>
-        <div><label>Target Pipeline Action</label><select id="tr-targetPipe">
+      <div><label>Target Pipeline Action</label>
+        <select id="tr-targetPipe">
           <option value="keep">Keep in current pipeline</option>
           <option value="remove">Remove from pipeline (No pipeline)</option>
           ${payPipes.map(p => `<option value="${p.id}">Move to: ${esc(p.name)}</option>`).join('')}
         </select></div>
-      </div>
-      <label class="chk"><input type="checkbox" id="tr-unpaid" checked> Transfer unpaid bills only</label>
-      <label class="chk"><input type="checkbox" id="tr-remove" checked> Remove the "From" user from pipeline teams</label>
-      <button class="btn" onclick="payTransfer()">Transfer</button>
-    </details>`
+    </div>
+    <div id="tr-preview" class="ins-note" style="margin:6px 0 12px">Select "From User" to see matching bills.</div>
+    <label class="chk"><input type="checkbox" id="tr-unpaid" checked onchange="payTransferPreview()"> Transfer unpaid bills only</label>
+    <label class="chk"><input type="checkbox" id="tr-remove" checked> Remove the "From" user from pipeline teams</label>
+    <div class="pay-acts" style="margin-top:14px">
+      <button class="btn" onclick="payTransfer()">🔄 Confirm Transfer</button>
+      <button class="btn light" onclick="payModalClose()">Cancel</button>
+    </div>`
+  document.getElementById('pay-modal').style.display = 'flex'
+}
 
-  root.innerHTML = head + createPanel + '<div class="pm-grid">' + cards + '</div>' + syncCard + transfer
+function payTransferPreview() {
+  const from = (document.getElementById('tr-from') || {}).value
+  const pipe = (document.getElementById('tr-pipe') || {}).value
+  const onlyUnpaid = (document.getElementById('tr-unpaid') || {}).checked
+  const el = document.getElementById('tr-preview')
+  if (!el) return
+  if (!from) { el.innerHTML = 'Select "From User" to see matching bills.'; return }
+  const cnt = payRows.filter(r => r.assigned_to === from && (!pipe || r.pipeline_id === pipe) && (!onlyUnpaid || payState(r) !== 'paid')).length
+  el.innerHTML = cnt
+    ? `<span class="ins-old"><b>${cnt}</b> matching bill${cnt === 1 ? '' : 's'} ready to transfer.</span>`
+    : `<span class="ins-amber">0 matching bills found for this selection.</span>`
 }
 
 // ---------- pipelines ----------
 async function payCreatePipe() {
   const name = payVal('pay-newPipe')
   const d = parseInt(payVal('pay-newDays'), 10) || null
-  const syName = payVal('pay-newSyName')
   const syUrl = payNormUrl(payVal('pay-newSyUrl'))
   const team = [...document.querySelectorAll('.pay-newTeam:checked')].map(x => x.value)
-  if (!name) { showPopup('Incomplete form', 'Enter a pipeline name', true); return }
+  if (!name) { showPopup('Incomplete form', 'Enter a pipeline / outlet name', true); return }
   if (syUrl && !/^https?:\/\//.test(syUrl)) { showPopup('Invalid sheet link', 'The link must start with https://', true); return }
 
   const { data, error } = await db.from('pay_pipelines').insert([{ name, default_days: d }]).select().single()
@@ -167,7 +196,7 @@ async function payCreatePipe() {
   let createdSyncId = null
   if (syUrl) {
     const { data: syData, error: syErr } = await db.from('pay_sync').insert([{
-      name: syName || (name + ' Sheet'),
+      name: name + ' Sheet',
       url: syUrl,
       pipeline_id: data.id,
       credit_days: d,
@@ -184,6 +213,7 @@ async function payCreatePipe() {
     showPopup('Pipeline created', name + ' · ' + team.length + ' team member' + (team.length === 1 ? '' : 's'), false)
   }
 }
+
 async function payRenamePipe(id) {
   const p = payPipes.find(x => x.id === id)
   const n = prompt('New name', p.name); if (n === null || !n.trim()) return
@@ -215,7 +245,6 @@ async function payAddMember(pid) {
   payRenderSettings()
 }
 
-// Remove member from Pipeline with option to transfer files to another user (or remove from pipeline)
 function payRemoveMember(pid, uid) {
   const userBills = payRows.filter(r => r.pipeline_id === pid && r.assigned_to === uid)
   const unpaidBills = userBills.filter(r => payState(r) !== 'paid')
@@ -237,8 +266,10 @@ function payRemoveMember(pid, uid) {
         ${others.map(u => `<option value="${u.id}">${payULabel(u)}</option>`).join('')}</select>
     </div>
     <label class="chk"><input type="checkbox" id="rm-unpaid" checked> Transfer unpaid files only</label>
-    <button class="btn" onclick="payRemoveMemberRun('${pid}','${uid}')">Confirm Remove &amp; Transfer</button>
-    <button class="btn light" onclick="payModalClose()">Cancel</button>`
+    <div class="pay-acts">
+      <button class="btn" onclick="payRemoveMemberRun('${pid}','${uid}')">Confirm Remove &amp; Transfer</button>
+      <button class="btn light" onclick="payModalClose()">Cancel</button>
+    </div>`
   document.getElementById('pay-modal').style.display = 'flex'
 }
 
@@ -365,11 +396,12 @@ async function payTransfer() {
   const detail = to === 'split'
     ? Object.keys(groups).map(u => payUserName(u) + ': ' + groups[u].length).join(' · ')
     : moved + ' bills to ' + payUserName(to)
+  payModalClose()
   showPopup('Transfer complete', detail + (skipped ? ` · ${skipped} skipped (pipeline team is empty)` : ''), false)
   payInit()
 }
 
-// ================= GOOGLE SHEET SYNC (Requires Created Pipeline + [Confirm] only) =================
+// ================= GOOGLE SHEET SYNC (Confirm modal) =================
 function payNormUrl(u) {
   u = String(u || '').trim()
   if (/\/pubhtml/.test(u)) {
@@ -377,33 +409,6 @@ function payNormUrl(u) {
     if (!/output=csv/.test(u)) u += (u.includes('?') ? '&' : '?') + 'output=csv'
   }
   return u
-}
-
-function paySyncPipe() {
-  const pid = document.getElementById('sy-pipe').value
-  const p = payPipes.find(x => x.id === pid)
-  document.getElementById('sy-days').value = p && p.default_days ? p.default_days : ''
-  const team = pid ? payTeam(pid) : []
-  document.querySelectorAll('.sy-user').forEach(c => { c.checked = team.includes(c.value) })
-}
-
-async function paySyncAdd() {
-  const name = payVal('sy-name'), url = payNormUrl(payVal('sy-url'))
-  const pipeId = document.getElementById('sy-pipe').value
-  if (!pipeId) { showPopup('Pipeline required', 'Google Sheet Sync requires a created Pipeline. Please select a pipeline.', true); return }
-  if (!name || !url) { showPopup('Incomplete form', 'Enter a name and the published CSV link', true); return }
-  if (!/^https?:\/\//.test(url)) { showPopup('Invalid link', 'The link must start with https://', true); return }
-  const row = {
-    name, url,
-    pipeline_id: pipeId,
-    credit_days: parseInt(payVal('sy-days'), 10) || null,
-    user_ids: [...document.querySelectorAll('.sy-user:checked')].map(x => x.value),
-    auto: false
-  }
-  const { error } = await db.from('pay_sync').insert([row])
-  if (error) { showPopup('Could not save', error.message, true); return }
-  showPopup('Sheet connected', 'Click "Sync (Confirm)" to review and confirm changes.', false)
-  payInit()
 }
 
 async function paySyncDelete(id) {
@@ -453,8 +458,10 @@ async function paySyncRun(id) {
         <p><b>${built.length}</b> total rows · <span class="ins-old"><b>${ok}</b> new to apply</span> · ${dup} duplicate · <span class="ins-red">${bad} invalid</span></p>
         <p class="ins-sub">Changes will only apply to pipeline <b>${esc(payPipeName(s.pipeline_id))}</b> after you click Confirm.</p>
       </div>
-      ${ok ? `<button class="btn" id="sy-confirmBtn" onclick="paySyncConfirm('${id}')">Confirm</button>` : '<p class="ins-sub">No new rows to apply.</p>'}
-      <button class="btn light" onclick="payModalClose()">Close</button>`
+      <div class="pay-acts">
+        ${ok ? `<button class="btn" id="sy-confirmBtn" onclick="paySyncConfirm('${id}')">Confirm Sync</button>` : '<p class="ins-sub">No new rows to apply.</p>'}
+        <button class="btn light" onclick="payModalClose()">Close</button>
+      </div>`
     document.getElementById('pay-modal').style.display = 'flex'
     show('', false)
   } catch (err) {
@@ -476,11 +483,10 @@ async function paySyncConfirm(id) {
     showPopup('Sync confirmed', s.name + ': ' + msg, false)
     payInit()
   } catch (err) {
-    if (btn) { btn.disabled = false; btn.textContent = 'Confirm' }
+    if (btn) { btn.disabled = false; btn.textContent = 'Confirm Sync' }
     await db.from('pay_sync').update({ last_sync: new Date().toISOString(), last_result: 'Error: ' + err.message }).eq('id', id)
     showPopup('Sync failed', err.message, true)
   }
 }
 
-// Auto-apply disabled so changes only apply on explicit [Confirm]
 async function paySyncAuto() {}
