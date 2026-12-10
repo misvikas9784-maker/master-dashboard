@@ -1,4 +1,4 @@
-// ================= PAYMENT: IMPORT (Excel/CSV + Google Sheet Sync unified) =================
+// ================= PAYMENT: IMPORT (Excel/CSV + Google Sheet Sync with Sheet Name & Range) =================
 let payImpHead = []
 let payImpData = []
 let payImpMap = {}
@@ -14,6 +14,77 @@ function payImpDate(v) {
   m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
   return null
+}
+
+function payNormUrl(u) {
+  u = String(u || '').trim()
+  if (/\/pubhtml/.test(u)) {
+    u = u.replace('/pubhtml', '/pub')
+    if (!/output=csv/.test(u)) u += (u.includes('?') ? '&' : '?') + 'output=csv'
+  }
+  return u
+}
+
+function paySliceSheet(ws, rangeStr) {
+  const rs = String(rangeStr || '').trim()
+  if (!rs) return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true })
+  const m = rs.toUpperCase().match(/^([A-Z]+)(\d+):([A-Z]+)(\d*)$/)
+  if (!m) return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true, range: rs })
+  const full = XLSX.utils.decode_range(ws['!ref'] || 'A1')
+  const rng = {
+    s: { c: XLSX.utils.decode_col(m[1]), r: Math.max(0, Number(m[2]) - 1) },
+    e: { c: XLSX.utils.decode_col(m[3]), r: m[4] ? Math.max(0, Number(m[4]) - 1) : full.e.r }
+  }
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true, range: rng })
+}
+
+async function payReadGoogleSheet(rawUrl, sheetName, sheetRange) {
+  if (typeof XLSX === 'undefined') throw new Error('The Excel library did not load. Please refresh the page.')
+  const url = payNormUrl(rawUrl)
+  const sName = String(sheetName || '').trim()
+  const sRange = String(sheetRange || '').trim()
+
+  // 1) Normal Google Sheet link (/spreadsheets/d/<ID>/...) -> GViz CSV supports both sheet= & range=
+  const stdMatch = !/\/spreadsheets\/d\/e\//.test(url) && url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/)
+  if (stdMatch) {
+    let gviz = `https://docs.google.com/spreadsheets/d/${stdMatch[1]}/gviz/tq?tqx=out:csv`
+    const gm = url.match(/[?&#]gid=(\d+)/)
+    if (sName) gviz += '&sheet=' + encodeURIComponent(sName)
+    else if (gm) gviz += '&gid=' + gm[1]
+    if (sRange) gviz += '&range=' + encodeURIComponent(sRange)
+    const res = await fetch(gviz, { cache: 'no-store' })
+    if (!res.ok) throw new Error('Sheet could not be opened (HTTP ' + res.status + '). Share it as "Anyone with link can view" or Publish to web.')
+    const text = await res.text()
+    if (text.trim().startsWith('<')) throw new Error('Sheet is private. Set Share > Anyone with link (Viewer), or use Publish to web > CSV.')
+    const wb = XLSX.read(text, { type: 'string', raw: true })
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true })
+      .filter(r => r.some(c => String(c).trim() !== ''))
+  }
+
+  // 2) Published /d/e/ link with Sheet Name -> try output=xlsx first to pick exact tab
+  if (sName && /\/pub/.test(url)) {
+    try {
+      const xUrl = url.replace(/([?&])output=csv/i, '$1output=xlsx').replace(/([?&])single=true/gi, '')
+      const resX = await fetch(xUrl + (xUrl.includes('output=') ? '' : (xUrl.includes('?') ? '&' : '?') + 'output=xlsx'), { cache: 'no-store' })
+      const ct = (resX.headers.get('content-type') || '').toLowerCase()
+      if (resX.ok && !ct.includes('text/html')) {
+        const buf = await resX.arrayBuffer()
+        const wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true, raw: true })
+        const tab = wb.SheetNames.find(n => n.trim().toLowerCase() === sName.toLowerCase())
+        if (tab) {
+          return paySliceSheet(wb.Sheets[tab], sRange).filter(r => r.some(c => String(c).trim() !== ''))
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 3) Fallback: direct published CSV + JS range slicing
+  const res = await fetch(url, { cache: 'no-store' })
+  if (!res.ok) throw new Error('The sheet could not be opened (HTTP ' + res.status + '). Check that it is published to the web.')
+  const text = await res.text()
+  if (text.trim().startsWith('<')) throw new Error('The link is not a published CSV link. Use File > Share > Publish to web > CSV.')
+  const wb = XLSX.read(text, { type: 'string', raw: true })
+  return paySliceSheet(wb.Sheets[wb.SheetNames[0]], sRange).filter(r => r.some(c => String(c).trim() !== ''))
 }
 
 function payAutoMap(head) {
@@ -172,13 +243,13 @@ function payImportOpen(defaultMode) {
   const savedSheets = (paySyncs || []).filter(s => payPipe === 'all' || s.pipeline_id === payPipe)
   const savedSheetsHtml = savedSheets.length ? `
     <div class="pi-saved">
-      <div class="pm-sec" style="margin-bottom:8px">Saved Google Sheets (1-Click Sync)</div>
+      <div class="pm-sec" style="margin-bottom:8px">Saved Google Sheets (Auto-Sync Every 5 Min)</div>
       <div class="pm-members">
         ${savedSheets.map(s => `
           <div class="pm-member">
             <div class="pm-mname">
               <b>${esc(s.name)}</b>
-              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))}${s.last_sync ? ' · Last sync: ' + new Date(s.last_sync).toLocaleDateString('en-IN') : ''}</small>
+              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))}${s.sheet_name ? ' · Tab: ' + esc(s.sheet_name) : ''}${s.sheet_range ? ' · Range: ' + esc(s.sheet_range) : ''} · ${s.auto ? '⏱️ Auto 5m ON' : 'Manual'}${s.last_sync ? ' · Last: ' + new Date(s.last_sync).toLocaleTimeString('en-IN') : ''}</small>
             </div>
             <button type="button" class="btn small" onclick="paySyncRun('${s.id}')">🔄 Sync Now</button>
           </div>`).join('')}
@@ -211,13 +282,18 @@ function payImportOpen(defaultMode) {
 
     <div id="pi-sheetBox" style="display:${payImpMode === 'sheet' ? '' : 'none'}">
       ${savedSheetsHtml}
-      <div class="pf-sec">2. Load from Google Sheet Link</div>
-      <p class="ins-note">Google Sheets mein: <b>File &gt; Share &gt; Publish to web &gt; Comma-separated values (.csv)</b> link yahan paste karein.</p>
+      <div class="pf-sec">2. Connect / Load Google Sheet</div>
+      <p class="ins-note">Google Sheet ka <b>Share link</b> (Anyone with link) ya <b>Publish to web (.csv) link</b> paste karein.</p>
       <div class="ins-grid2">
-        <div><label>Published CSV Link *</label><input id="pi-syUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
-        <div><label>Sheet Name (for saving)</label><input id="pi-syName" placeholder="e.g. Outlet 1 Sheet"></div>
+        <div><label>Google Sheet Link *</label><input id="pi-syUrl" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+        <div><label>Connection Name (optional)</label><input id="pi-syName" placeholder="e.g. Outlet 1 Billing"></div>
+        <div><label>Sheet Name / Tab Name (optional)</label><input id="pi-syTab" placeholder="e.g. Sheet1 or Billing"></div>
+        <div><label>Range (optional)</label><input id="pi-syRange" placeholder="e.g. A1:H200 or A2:H"></div>
       </div>
-      ${payIsAdmin() ? `<label class="chk"><input type="checkbox" id="pi-sySave" checked> Save this sheet link for future 1-click Sync</label>` : ''}
+      ${payIsAdmin() ? `
+        <label class="chk"><input type="checkbox" id="pi-sySave" checked> Save this Google Sheet for future sync</label>
+        <label class="chk"><input type="checkbox" id="pi-syAuto" checked> ⏱️ Auto-sync every 5 minutes</label>
+      ` : ''}
       <button type="button" class="btn light" onclick="payImpSheetFetch()">🔍 Fetch &amp; Preview Sheet</button>
     </div>
 
@@ -285,23 +361,18 @@ function payImportFile(input) {
 
 async function payImpSheetFetch() {
   const url = payNormUrl(document.getElementById('pi-syUrl').value)
+  const sName = (document.getElementById('pi-syTab') || {}).value || ''
+  const sRange = (document.getElementById('pi-syRange') || {}).value || ''
   const prev = document.getElementById('pay-prev')
   document.getElementById('pay-run').style.display = 'none'
   document.getElementById('pay-map').innerHTML = ''
   if (!url || !/^https?:\/\//.test(url)) {
-    prev.innerHTML = '<span class="ins-red">Enter a valid published Google Sheet CSV link (https://...).</span>'; return
+    prev.innerHTML = '<span class="ins-red">Enter a valid Google Sheet link (https://...).</span>'; return
   }
-  if (typeof XLSX === 'undefined') { prev.textContent = 'The Excel library did not load. Refresh the page.'; return }
   prev.innerHTML = '<span class="ins-sub">Reading Google Sheet...</span>'
   try {
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) throw new Error('Could not open sheet (HTTP ' + res.status + '). Make sure it is Published to web as CSV.')
-    const text = await res.text()
-    if (text.trim().startsWith('<')) throw new Error('Link is not a published CSV. Use File > Share > Publish to web > CSV.')
-    const wb = XLSX.read(text, { type: 'string', raw: true })
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true })
-      .filter(r => r.some(c => String(c).trim() !== ''))
-    if (rows.length < 2) throw new Error('The sheet has no data rows.')
+    const rows = await payReadGoogleSheet(url, sName, sRange)
+    if (rows.length < 2) throw new Error('The sheet/range has no data rows.')
     payImpHead = rows[0].map((h, i) => String(h).trim() || ('Column ' + (i + 1)))
     payImpData = rows.slice(1)
     payImpMap = payAutoMap(payImpHead)
@@ -344,13 +415,18 @@ async function payImportRun() {
     }
     if (payImpMode === 'sheet' && payIsAdmin() && pipeId) {
       const saveEl = document.getElementById('pi-sySave')
+      const autoEl = document.getElementById('pi-syAuto')
       const url = payNormUrl((document.getElementById('pi-syUrl') || {}).value)
-      if (saveEl && saveEl.checked && url && !paySyncs.some(s => s.pipeline_id === pipeId && payNormUrl(s.url) === url)) {
+      const sName = ((document.getElementById('pi-syTab') || {}).value || '').trim() || null
+      const sRange = ((document.getElementById('pi-syRange') || {}).value || '').trim() || null
+      if (saveEl && saveEl.checked && url && !paySyncs.some(s => s.pipeline_id === pipeId && payNormUrl(s.url) === url && (s.sheet_name || null) === sName)) {
         const syName = ((document.getElementById('pi-syName') || {}).value || '').trim() || (payPipeName(pipeId) + ' Sheet')
         const msg = `${res.added} added, ${res.dup} duplicate, ${res.bad} invalid` + (res.split ? ' · ' + res.split : '')
         await db.from('pay_sync').insert([{
           name: syName, url, pipeline_id: pipeId, credit_days: days, user_ids: chosen,
-          auto: false, confirmed: true, last_sync: new Date().toISOString(), last_result: msg
+          sheet_name: sName, sheet_range: sRange,
+          auto: !!(autoEl && autoEl.checked), confirmed: true,
+          last_sync: new Date().toISOString(), last_result: msg
         }])
       }
     }
