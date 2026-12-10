@@ -1,4 +1,4 @@
-// ================= PAYMENT: DASHBOARD LAYOUT (clean compact single-line + separate columns + Select All & Bulk Delete/Transfer) =================
+// ================= PAYMENT: DASHBOARD LAYOUT (clean compact single-line + separate columns + Select All & Bulk Delete/Transfer + Sticky Lock) =================
 // Loaded after payment.js and payment-settings.js.
 
 (function injectPayCompactStyles() {
@@ -38,6 +38,12 @@
       margin-bottom: 8px !important;
       gap: 8px !important;
     }
+    #pay-v-bills .pay-table-wrap {
+      overflow: auto !important;
+      max-height: calc(100vh - 250px);
+      min-height: 260px;
+      position: relative;
+    }
     #pay-v-bills table.pay-dash {
       width: 100% !important;
       min-width: 0 !important;
@@ -46,6 +52,7 @@
     }
     #pay-v-bills table.pay-dash th,
     #pay-v-bills table.pay-dash td {
+      box-sizing: border-box !important;
       width: auto !important;
       padding: 7px 10px !important;
       vertical-align: middle !important;
@@ -54,12 +61,56 @@
       line-height: 1.3 !important;
     }
     #pay-v-bills table.pay-dash thead th {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 5 !important;
+      background: #f4f7f6 !important;
+      box-shadow: inset 0 -1px 0 #dce5e3;
       font-size: 11px !important;
       letter-spacing: 0.03em;
       padding: 8px 10px !important;
     }
+    #pay-v-bills table.pay-dash tbody tr:not(.pay-total) td {
+      background: #ffffff;
+    }
     #pay-v-bills table.pay-dash tbody tr:not(.pay-total):hover td {
       background: #f6faf9 !important;
+    }
+    #pay-v-bills table.pay-dash .pay-stick-1 {
+      position: sticky !important;
+      left: 0 !important;
+      z-index: 3 !important;
+    }
+    #pay-v-bills table.pay-dash .pay-stick-2 {
+      position: sticky !important;
+      left: var(--pay-chk-w, 32px) !important;
+      z-index: 3 !important;
+    }
+    #pay-v-bills table.pay-dash tbody td.pay-stick-1,
+    #pay-v-bills table.pay-dash tbody td.pay-stick-2 {
+      background: #ffffff !important;
+    }
+    #pay-v-bills table.pay-dash tbody tr:not(.pay-total):hover td.pay-stick-1,
+    #pay-v-bills table.pay-dash tbody tr:not(.pay-total):hover td.pay-stick-2 {
+      background: #f6faf9 !important;
+    }
+    #pay-v-bills table.pay-dash .pay-stick-edge {
+      box-shadow: inset -1px 0 0 #e2e8f0, 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+    #pay-v-bills table.pay-dash thead th.pay-stick-1,
+    #pay-v-bills table.pay-dash thead th.pay-stick-2 {
+      z-index: 7 !important;
+      background: #f4f7f6 !important;
+    }
+    #pay-v-bills table.pay-dash thead th.pay-stick-edge {
+      box-shadow: inset 0 -1px 0 #dce5e3, inset -1px 0 0 #e2e8f0, 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+    #pay-v-bills table.pay-dash tbody tr.pay-total td {
+      position: sticky !important;
+      bottom: 0 !important;
+      z-index: 4 !important;
+      background: #f4f7f6 !important;
+      box-shadow: inset 0 1px 0 #dce5e3;
     }
     #pay-v-bills table.pay-dash th:not(.r):not(.pay-chkCol),
     #pay-v-bills table.pay-dash td:not(.r):not(.pay-chkCol) {
@@ -273,16 +324,25 @@ function payRenderBills() {
   table.style.setProperty('table-layout', 'auto', 'important')
   table.style.setProperty('width', '100%', 'important')
   table.style.setProperty('min-width', '0', 'important')
-  if (table.parentElement) table.parentElement.style.overflowX = 'auto'
+  if (table.parentElement) {
+    table.parentElement.classList.add('pay-table-wrap')
+    table.parentElement.style.overflow = 'auto'
+  }
 
   const chkCellStyle = 'width:32px!important;min-width:32px!important;max-width:32px!important;padding:6px 4px 6px 10px!important;text-align:center!important;'
+  const partyStickCls = isAdmin ? 'pay-stick-2 pay-stick-edge' : 'pay-stick-1 pay-stick-edge'
 
   table.querySelector('thead').innerHTML = `<tr>
-    ${isAdmin ? `<th class="pay-chkCol" style="${chkCellStyle}"><div style="width:15px;height:15px;margin:0 auto;display:flex;align-items:center;justify-content:center;"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></div></th>` : ''}
-    <th>Party</th><th>Bill No</th><th>Bill Date</th><th>Outlet / Pipeline</th>
+    ${isAdmin ? `<th class="pay-chkCol pay-stick-1" style="${chkCellStyle}"><div style="width:15px;height:15px;margin:0 auto;display:flex;align-items:center;justify-content:center;"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></div></th>` : ''}
+    <th class="${partyStickCls}">Party</th><th>Bill No</th><th>Bill Date</th><th>Outlet / Pipeline</th>
     <th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
     <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
     <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
+
+  if (isAdmin) {
+    const chkTh = table.querySelector('thead th.pay-chkCol')
+    if (chkTh) table.style.setProperty('--pay-chk-w', chkTh.offsetWidth + 'px')
+  }
 
   const rows = payFiltered()
   const list = document.getElementById('pay-list')
@@ -304,8 +364,8 @@ function payRenderBills() {
     const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by) || payUserName(e.approver_id)).filter(Boolean))]
     const pendNames = [...new Set(cnPendingList.map(e => payUserName(e.approver_id) || payUserName(e.requested_by)).filter(Boolean))]
     return `<tr>
-      ${isAdmin ? `<td class="pay-chkCol" style="${chkCellStyle}"><div style="width:15px;height:15px;margin:0 auto;display:flex;align-items:center;justify-content:center;"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></div></td>` : ''}
-      <td title="${esc(r.party)}"><b class="pay-ell">${esc(r.party)}</b></td>
+      ${isAdmin ? `<td class="pay-chkCol pay-stick-1" style="${chkCellStyle}"><div style="width:15px;height:15px;margin:0 auto;display:flex;align-items:center;justify-content:center;"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></div></td>` : ''}
+      <td class="${partyStickCls}" title="${esc(r.party)}"><b class="pay-ell">${esc(r.party)}</b></td>
       <td>${esc(r.invoice_no || '-')}</td>
       <td>${payFmt(r.bill_date)}</td>
       <td title="${esc(pipeName)}"><span class="pay-ell-sm ins-sub">${esc(pipeName)}</span></td>
