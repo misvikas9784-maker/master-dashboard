@@ -20,7 +20,7 @@ const payNorm = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 const payVal = id => document.getElementById(id).value.trim()
 
 function payCloseMenus() {
-  document.querySelectorAll('.pay-menu.open').forEach(m => m.classList.remove('open'))
+  document.querySelectorAll('.pay-menu.open, .pay-ddMenu.open').forEach(m => m.classList.remove('open'))
 }
 function payMoreToggle(btn, ev) {
   ev.stopPropagation()
@@ -34,6 +34,53 @@ function payMoreToggle(btn, ev) {
   const top = (r.bottom + mh + 8 > window.innerHeight) ? Math.max(8, r.top - mh - 4) : (r.bottom + 4)
   menu.style.top = top + 'px'
   menu.style.left = Math.max(8, r.right - (menu.offsetWidth || 130)) + 'px'
+}
+
+// ---------- Searchable compact multi-select user dropdown ----------
+function payUserDropdownHtml(id, cls, placeholder, onChangeFn) {
+  const ph = esc(placeholder || '-- Select Users --')
+  const cb = onChangeFn ? `;${onChangeFn}` : ''
+  return `<div class="pay-dd" id="${id}" data-ph="${ph}" onclick="event.stopPropagation()">
+    <button type="button" class="pay-ddBtn" id="${id}-btn" onclick="payDdToggle('${id}', event)">
+      <span>${ph}</span><span>▾</span>
+    </button>
+    <div class="pay-ddMenu" id="${id}-menu">
+      <input type="text" class="pay-ddSearch" placeholder="Search user..." oninput="payDdFilter('${id}', this.value)">
+      <div class="pay-ddList">
+        ${payUsers.length ? payUsers.map(u => {
+          const nm = esc(u.full_name || u.email)
+          return `<label class="pay-ddItem" data-name="${nm.toLowerCase()}">
+            <input type="checkbox" class="${cls}" value="${u.id}" data-label="${nm}" onchange="payDdSync('${id}')${cb}">
+            <span>${nm}${u.role === 'admin' ? ' <small class="ins-sub">(Admin)</small>' : ''}</span>
+          </label>`
+        }).join('') : '<div class="pm-empty">No users found</div>'}
+      </div>
+    </div>
+  </div>`
+}
+function payDdToggle(id, ev) {
+  if (ev) ev.stopPropagation()
+  const menu = document.getElementById(id + '-menu')
+  if (!menu) return
+  const wasOpen = menu.classList.contains('open')
+  payCloseMenus()
+  if (!wasOpen) menu.classList.add('open')
+}
+function payDdFilter(id, term) {
+  const q = String(term || '').toLowerCase().trim()
+  document.querySelectorAll('#' + id + '-menu .pay-ddItem').forEach(el => {
+    el.style.display = !q || (el.dataset.name || '').includes(q) ? '' : 'none'
+  })
+}
+function payDdSync(id) {
+  const wrap = document.getElementById(id)
+  const btn = document.getElementById(id + '-btn')
+  if (!wrap || !btn) return
+  const checked = [...wrap.querySelectorAll('input[type="checkbox"]:checked')]
+  const ph = wrap.dataset.ph || '-- Select Users --'
+  btn.firstElementChild.textContent = !checked.length ? ph
+    : checked.length <= 2 ? checked.map(c => c.dataset.label || 'User').join(', ')
+    : `${checked.length} users selected`
 }
 
 // ---------- single field list ----------
@@ -500,7 +547,7 @@ function payDownload() {
   payCsv(lines, 'payments.csv')
 }
 
-// ================= FOLLOW-UP (max 7 days + CN follow-up routed to approver) =================
+// ================= FOLLOW-UP (Auto Pending/Overdue by Due Date; no manual follow-up scheduling) =================
 function payFuRows() {
   const f = document.getElementById('pay-fuMode').value
   const term = document.getElementById('pay-fuSearch').value.toLowerCase().trim()
@@ -512,27 +559,25 @@ function payFuRows() {
     if (f === 'overdue' && s !== 'overdue') return
     if (f === 'paid' && s !== 'paid') return
     if (term && !((r.party || '') + ' ' + (r.invoice_no || '')).toLowerCase().includes(term)) return
-    const list = payFus.filter(x => x.payment_id === r.id)
-    list.forEach(x => {
-      if (s === 'paid' && x.status === 'pending') return
-      out.push({ r, f: x, s })
-    })
-    if (s !== 'paid' && !list.some(x => x.status === 'pending')) {
-      out.push({ r, s, f: { id: null, fu_date: r.due_date || payToday(), note: null, status: 'pending', virtual: true } })
-    }
+    const notes = payFus.filter(x => x.payment_id === r.id && x.outcome)
+      .sort((a, b) => String(a.done_at || a.created_at || '').localeCompare(String(b.done_at || b.created_at || '')))
+    const last = notes.length ? notes[notes.length - 1] : null
+    out.push({ r, s, last })
   })
-  const active = x => x.f.status === 'pending' && x.s !== 'paid'
-  const A = out.filter(active).sort((a, b) => a.f.fu_date.localeCompare(b.f.fu_date))
-  const B = out.filter(x => !active(x)).sort((a, b) => b.f.fu_date.localeCompare(a.f.fu_date))
-  return A.concat(B)
+  const rank = x => x.s === 'paid' ? 2 : (x.s === 'overdue' ? 0 : 1)
+  return out.sort((a, b) => {
+    const ra = rank(a), rb = rank(b)
+    if (ra !== rb) return ra - rb
+    return String(a.r.due_date || '9999-99-99').localeCompare(String(b.r.due_date || '9999-99-99'))
+  })
 }
 
 function payRenderFollow() {
   const rows = payFuRows()
-  const act = rows.filter(x => x.f.status === 'pending' && x.s !== 'paid')
-  const late = act.filter(x => payDiff(x.f.fu_date) > 0).length
-  const today = act.filter(x => payDiff(x.f.fu_date) === 0).length
-  const upcoming = act.length - late - today
+  const act = rows.filter(x => x.s !== 'paid')
+  const late = act.filter(x => x.r.due_date && payDiff(x.r.due_date) > 0).length
+  const today = act.filter(x => x.r.due_date && payDiff(x.r.due_date) === 0).length
+  const pendingInDays = act.length - late - today
 
   const allBillMap = new Map(payRows.map(r => [r.id, r]))
   const scopeMap = new Map(payScope().map(r => [r.id, r]))
@@ -543,22 +588,22 @@ function payRenderFollow() {
   )
 
   const cntEl = document.getElementById('pay-fuCount')
-  if (cntEl) cntEl.textContent = `${rows.length} follow-ups`
+  if (cntEl) cntEl.textContent = `${rows.length} bill${rows.length === 1 ? '' : 's'}`
 
   const body = document.getElementById('pay-followBody')
   const kpiHtml = `
     <div class="pay-stats pay-stats4" style="margin-bottom:16px">
       <div class="pay-stat bad clickable" onclick="document.getElementById('pay-fuMode').value='overdue';payRenderFollow()">
-        <div class="pay-kpiTop"><span>Late / Overdue</span><i class="pay-ico">⏰</i></div>
-        <b>${late}</b><small>Pending follow-ups late</small>
+        <div class="pay-kpiTop"><span>Overdue</span><i class="pay-ico">⏰</i></div>
+        <b>${late}</b><small>Past due date</small>
       </div>
       <div class="pay-stat warn clickable" onclick="document.getElementById('pay-fuMode').value='pending';payRenderFollow()">
         <div class="pay-kpiTop"><span>Due Today</span><i class="pay-ico">📅</i></div>
-        <b>${today}</b><small>Follow-ups for today</small>
+        <b>${today}</b><small>Due date is today</small>
       </div>
-      <div class="pay-stat clickable" onclick="document.getElementById('pay-fuMode').value='all';payRenderFollow()">
-        <div class="pay-kpiTop"><span>Upcoming (≤ 7d)</span><i class="pay-ico">📞</i></div>
-        <b>${upcoming}</b><small>Scheduled ahead</small>
+      <div class="pay-stat clickable" onclick="document.getElementById('pay-fuMode').value='pending';payRenderFollow()">
+        <div class="pay-kpiTop"><span>Pending (In Credit Days)</span><i class="pay-ico">⏳</i></div>
+        <b>${pendingInDays}</b><small>Within sync credit days</small>
       </div>
       <div class="pay-stat ok clickable" onclick="paySetView('cn')">
         <div class="pay-kpiTop"><span>CN For Your Approval</span><i class="pay-ico">📝</i></div>
@@ -593,86 +638,70 @@ function payRenderFollow() {
     </div>` : ''
 
   if (!rows.length) {
-    body.innerHTML = kpiHtml + cnNoteHtml + '<div class="card"><div class="empty">No payment follow-ups.</div></div>'
+    body.innerHTML = kpiHtml + cnNoteHtml + '<div class="card"><div class="empty">No bills found.</div></div>'
     return
   }
 
   const isAdmin = payIsAdmin()
   body.innerHTML = kpiHtml + cnNoteHtml + `<div class="card" style="padding:0;overflow-x:auto"><table>
-    <thead><tr><th>Follow-up Date</th><th>Party</th><th class="r">Balance</th><th>Due Date</th><th>Bill Status</th>${isAdmin ? '<th>Assigned To</th>' : ''}<th>Follow-up Note</th><th>Action</th></tr></thead>
-    <tbody>${rows.map(({ r, f, s }) => {
-      const active = f.status === 'pending' && s !== 'paid'
+    <thead><tr><th>Due Date</th><th>Party</th><th class="r">Balance</th><th>Credit Days</th><th>Status</th>${isAdmin ? '<th>Assigned To</th>' : ''}<th>Last Remark</th><th>Action</th></tr></thead>
+    <tbody>${rows.map(({ r, s, last }) => {
       let tag
       if (s === 'paid') tag = '<span class="pay-badge paid">Bill paid</span>'
-      else if (f.status === 'done') tag = '<span class="pay-badge paid">Done</span>'
+      else if (!r.due_date) tag = '<span class="pay-badge pending">Pending</span>'
       else {
-        const d = payDiff(f.fu_date)
-        tag = d > 0 ? `<span class="pay-badge overdue">${d} day${d === 1 ? '' : 's'} late</span>`
-          : d === 0 ? '<span class="pay-badge pending">Today</span>'
-          : '<span class="pay-badge partial">Upcoming</span>'
+        const d = payDiff(r.due_date)
+        tag = d > 0 ? `<span class="pay-badge overdue">${d} day${d === 1 ? '' : 's'} overdue</span>`
+          : d === 0 ? '<span class="pay-badge pending">Due Today</span>'
+          : `<span class="pay-badge partial">${Math.abs(d)} day${Math.abs(d) === 1 ? '' : 's'} left</span>`
       }
-      const note = f.virtual ? '<small class="ins-sub">No follow-up scheduled</small>'
-        : (f.note ? esc(f.note) : '-') + (f.outcome ? `<br><small class="ins-sub">Result: ${esc(f.outcome)}</small>` : '')
+      const note = last && last.outcome
+        ? `${esc(last.outcome)}<br><small class="ins-sub">${last.done_at ? new Date(last.done_at).toLocaleDateString('en-IN') : ''}</small>`
+        : '<small class="ins-sub">No remark yet</small>'
       return `<tr>
-        <td>${payFmt(f.fu_date)}<br>${tag}</td>
+        <td>${payFmt(r.due_date)}<br>${tag}</td>
         <td><b>${esc(r.party)}</b><br><small class="ins-sub">${esc(payPipeName(r.pipeline_id))}${r.invoice_no ? ' · ' + esc(r.invoice_no) : ''}</small></td>
         <td class="r"><b>${payMoney(payBal(r))}</b></td>
-        <td>${payFmt(r.due_date)}</td>
+        <td>${r.credit_days ? r.credit_days + ' days' : '-'}</td>
         <td><span class="pay-badge ${s}">${payLabel[s]}</span></td>
         ${isAdmin ? `<td>${esc(payUserName(r.assigned_to) || '-')}</td>` : ''}
         <td>${note}</td>
         <td><div class="pay-acts">
           ${payCanEntry(r) && s !== 'paid' ? `<button class="btn small" onclick="payEntryOpen('${r.id}')">+ Entry</button>` : ''}
-          ${payCanEntry(r) && active ? `<button class="btn small light" onclick="payFuOpen('${r.id}','${f.id || ''}')">Update</button>` : ''}
+          ${payCanEntry(r) && s !== 'paid' ? `<button class="btn small light" onclick="payFuOpen('${r.id}')">Remark</button>` : ''}
           <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
         </div></td></tr>`
     }).join('')}</tbody></table></div>`
 }
 
-function payFuOpen(pid, fid) {
+function payFuOpen(pid) {
   const r = payRows.find(x => x.id === pid); if (!r) return
-  const f = fid ? payFus.find(x => x.id === fid) : null
-  const today = payToday()
-  const maxDate = payAddDays(today, 7)
   document.getElementById('pay-modalBody').innerHTML = `
-    <h3>Follow-up: ${esc(r.party)}</h3>
-    <p class="ins-note">Balance <b>${payMoney(payBal(r))}</b> · Due ${payFmt(r.due_date)}${f && f.note ? ' · Planned: ' + esc(f.note) : ''}</p>
-    <label>What happened in this follow-up? *</label>
+    <h3>Add Remark: ${esc(r.party)}</h3>
+    <p class="ins-note">Balance <b>${payMoney(payBal(r))}</b> · Due ${payFmt(r.due_date)}</p>
+    <label>Follow-up Remark / Update *</label>
     <textarea id="fu-out" rows="3" placeholder="e.g. Customer promised to pay on Friday"></textarea>
-    <label class="chk"><input type="checkbox" id="fu-nextchk" checked onchange="document.getElementById('fu-nextbox').style.display=this.checked?'':'none'"> Schedule the next follow-up</label>
-    <div id="fu-nextbox" class="ins-grid2">
-      <div><label>Next Follow-up Date * (Max 7 days: up to ${payFmt(maxDate)})</label>
-        <input id="fu-date" type="date" min="${today}" max="${maxDate}" value="${payAddDays(today, 1)}"></div>
-      <div><label>Note for the next follow-up</label><input id="fu-note" placeholder="Optional"></div>
-    </div>
-    <p class="ins-note">Follow-up cannot be scheduled for more than 7 days from today.</p>
-    <button class="btn" onclick="payFuSave('${pid}','${fid || ''}')">Save</button>
-    <button class="btn light" onclick="payModalClose()">Cancel</button>`
+    <div class="pay-acts">
+      <button class="btn" onclick="payFuSave('${pid}')">Save Remark</button>
+      <button class="btn light" onclick="payModalClose()">Cancel</button>
+    </div>`
   document.getElementById('pay-modal').style.display = 'flex'
 }
-async function payFuSave(pid, fid) {
+async function payFuSave(pid) {
   const r = payRows.find(x => x.id === pid); if (!r) return
   const out = payVal('fu-out')
-  const next = document.getElementById('fu-nextchk').checked
-  const nd = document.getElementById('fu-date').value
-  const today = payToday()
-  const maxDate = payAddDays(today, 7)
-  if (!out) { showPopup('Incomplete form', 'Write what happened in this follow-up', true); return }
-  if (next && !nd) { showPopup('Incomplete form', 'Choose the next follow-up date', true); return }
-  if (next && (nd < today || nd > maxDate)) {
-    showPopup('Invalid date', 'Follow-up cannot be created for more than 7 days from today.', true); return
-  }
+  if (!out) { showPopup('Incomplete form', 'Write a remark before saving', true); return }
   const now = new Date().toISOString()
-  const res = fid
-    ? await db.from('pay_followups').update({ status: 'done', outcome: out, done_at: now }).eq('id', fid)
-    : await db.from('pay_followups').insert([{ payment_id: pid, fu_date: r.due_date || today, status: 'done', outcome: out, done_at: now }])
-  if (res.error) { showPopup('Could not save', res.error.message, true); return }
-  if (next) {
-    const r2 = await db.from('pay_followups').insert([{ payment_id: pid, fu_date: nd, note: payVal('fu-note') || null }])
-    if (r2.error) { showPopup('Could not add the next follow-up', r2.error.message, true); return }
-  }
+  const { error } = await db.from('pay_followups').insert([{
+    payment_id: pid,
+    fu_date: r.due_date || payToday(),
+    status: 'done',
+    outcome: out,
+    done_at: now
+  }])
+  if (error) { showPopup('Could not save', error.message, true); return }
   payModalClose()
-  showPopup('Follow-up saved', next ? 'Next follow-up: ' + payFmt(nd) : '', false)
+  showPopup('Remark saved', '', false)
   payInit()
 }
 
@@ -939,8 +968,7 @@ function payCnBadge(e, pid) {
 function payHistory(id) {
   const r = payRows.find(x => x.id === id); if (!r) return
   const es = payEnt(id), isAdmin = payIsAdmin()
-  const billPaid = payState(r) === 'paid'
-  const fl = payFus.filter(x => x.payment_id === id).sort((a, b) => a.fu_date.localeCompare(b.fu_date))
+  const fl = payFus.filter(x => x.payment_id === id && x.outcome).sort((a, b) => String(b.done_at || b.fu_date).localeCompare(String(a.done_at || a.fu_date)))
   document.getElementById('pay-modalBody').innerHTML = `
     <h3>${esc(r.party)} · Ledger <span class="pay-badge ${payState(r)}">${payLabel[payState(r)]}</span></h3>
     <p class="ins-note">Amount ${payMoney(r.amount)} · Customer ${payMoney(payCustRecv(r))} · Insurance ${payMoney(payInsRecv(r))} · TDS ${payMoney(payTdsSum(r))} · TCS ${payMoney(payTcsSum(r))} · CN ${payMoney(payCnApproved(r))} · <b>Balance ${payMoney(payBal(r))}</b></p>
@@ -958,17 +986,10 @@ function payHistory(id) {
           ${isAdmin ? `<td><button class="btn small danger" onclick="payEntryDelete('${e.id}','${id}')">Delete</button></td>` : ''}
         </tr>`).join('') : (payNum(r.received) > 0 ? '' : `<tr><td colspan="8">No entries</td></tr>`)}
       </tbody></table></div>
-    <h4>Follow-ups</h4>
+    <h4>Remarks</h4>
     <div class="ins-histWrap"><table>
-      <thead><tr><th>Date</th><th>Status</th><th>Note</th><th>Result</th></tr></thead>
-      <tbody>${fl.length ? fl.map(x => {
-        const badge = x.status === 'done'
-          ? '<span class="pay-badge paid">Done</span>'
-          : billPaid
-            ? '<span class="pay-badge paid">Bill Paid</span>'
-            : '<span class="pay-badge pending">Pending</span>'
-        return `<tr><td>${payFmt(x.fu_date)}</td><td>${badge}</td><td>${esc(x.note || '-')}</td><td>${esc(x.outcome || '-')}</td></tr>`
-      }).join('') : '<tr><td colspan="4">No follow-ups yet</td></tr>'}</tbody></table></div>
+      <thead><tr><th>Date</th><th>Remark</th></tr></thead>
+      <tbody>${fl.length ? fl.map(x => `<tr><td>${x.done_at ? new Date(x.done_at).toLocaleDateString('en-IN') : payFmt(x.fu_date)}</td><td>${esc(x.outcome || '-')}</td></tr>`).join('') : '<tr><td colspan="2">No remarks yet</td></tr>'}</tbody></table></div>
     <button class="btn light" onclick="payModalClose()">Close</button>`
   document.getElementById('pay-modal').style.display = 'flex'
 }
