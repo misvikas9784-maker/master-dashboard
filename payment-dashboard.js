@@ -1,5 +1,85 @@
-// ================= PAYMENT: DASHBOARD LAYOUT (compact + Select All & Bulk Delete/Transfer) =================
+// ================= PAYMENT: DASHBOARD LAYOUT (compact single-line + Select All & Bulk Delete/Transfer) =================
 // Loaded after payment.js and payment-settings.js.
+
+(function injectPayCompactStyles() {
+  if (document.getElementById('pay-dash-compact-css')) return
+  const st = document.createElement('style')
+  st.id = 'pay-dash-compact-css'
+  st.textContent = `
+    #pay-bulkBar {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      padding: 5px 10px !important;
+      margin: 0 0 8px 0 !important;
+      border-left: 4px solid var(--accent);
+      min-height: 0;
+      white-space: nowrap;
+      font-size: 12.5px;
+    }
+    #pay-bulkBar .pay-acts {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      margin: 0;
+    }
+    #pay-bulkBar .btn.small {
+      padding: 3px 8px;
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    table.pay-dash th,
+    table.pay-dash td {
+      padding: 5px 6px !important;
+      vertical-align: middle;
+      white-space: nowrap;
+      font-size: 12.5px;
+      line-height: 1.25;
+    }
+    table.pay-dash th.pay-chkCol,
+    table.pay-dash td.pay-chkCol {
+      width: 24px;
+      min-width: 24px;
+      padding: 4px 4px 4px 8px !important;
+      text-align: center;
+    }
+    table.pay-dash .pay-chkCol input[type="checkbox"] {
+      margin: 0;
+      vertical-align: middle;
+      cursor: pointer;
+    }
+    table.pay-dash .pay-billOneLine {
+      display: block;
+      max-width: 260px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    table.pay-dash .pay-who {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    table.pay-dash .pay-acts {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+    table.pay-dash .pay-acts .btn.small {
+      padding: 3px 7px;
+      font-size: 11.5px;
+      line-height: 1.2;
+    }
+  `
+  document.head.appendChild(st)
+})()
 
 const paySelectedIds = () => [...document.querySelectorAll('.pay-rowChk:checked')].map(c => c.value)
 
@@ -125,7 +205,6 @@ function payRenderBills() {
     bar = document.createElement('div')
     bar.id = 'pay-bulkBar'
     bar.className = 'card'
-    bar.style.cssText = 'display:none;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;margin-bottom:10px;border-left:4px solid var(--accent);'
     filtersEl.parentNode.insertBefore(bar, filtersEl)
   }
 
@@ -133,7 +212,7 @@ function payRenderBills() {
   table.classList.remove('pay-wide')
   table.classList.add('pay-dash')
   table.querySelector('thead').innerHTML = `<tr>
-    ${isAdmin ? '<th style="width:28px;padding:10px 4px 10px 12px"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
+    ${isAdmin ? '<th class="pay-chkCol"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
     <th>Bill / Party</th><th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
     <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
     <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
@@ -153,17 +232,20 @@ function payRenderBills() {
     const pCn = payCnPending(r)
     const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
     const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
+    const billMeta = `${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}`
     return `<tr>
-      ${isAdmin ? `<td style="width:28px;padding:10px 4px 10px 12px"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
-      <td><b>${esc(r.party)}</b><br><small class="ins-sub">${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}</small></td>
+      ${isAdmin ? `<td class="pay-chkCol"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
+      <td title="${esc(r.party)} · ${billMeta}">
+        <div class="pay-billOneLine"><b>${esc(r.party)}</b> <small class="ins-sub">· ${billMeta}</small></div>
+      </td>
       <td class="r">${payMoney(r.amount)}</td>
       <td class="r">${payMoney(payCustRecv(r))}</td>
       <td class="r">${payMoney(payInsRecv(r))}</td>
       <td class="r">${payMoney(payTdsSum(r))}</td>
       <td class="r">${payMoney(payTcsSum(r))}</td>
-      <td class="r">${payMoney(payCnApproved(r))}${approvers.length ? `<br><small class="ins-sub">By ${esc(approvers.join(', '))}</small>` : ''}${pCn ? `<br><small class="ins-amber">+${payMoney(pCn)} pending</small>` : ''}</td>
+      <td class="r">${payMoney(payCnApproved(r))}${approvers.length ? ` <small class="ins-sub">(${esc(approvers.join(', '))})</small>` : ''}${pCn ? ` <small class="ins-amber">+${payMoney(pCn)}</small>` : ''}</td>
       <td class="r"><b>${payMoney(payBal(r))}</b></td>
-      <td>${payFmt(r.due_date)}<br><small class="${late ? 'ins-red' : 'ins-sub'}">${late ? late + ' day' + (late === 1 ? '' : 's') + ' late' : (r.credit_days ? r.credit_days + ' days' : '')}</small></td>
+      <td>${payFmt(r.due_date)}${late ? ` <small class="ins-red">(${late}d late)</small>` : (r.credit_days ? ` <small class="ins-sub">(${r.credit_days}d)</small>` : '')}</td>
       <td><span class="pay-badge ${s}">${payLabel[s]}</span></td>
       <td>${who ? `<span class="pay-who"><span class="pm-av pm-av-s">${esc(who.charAt(0).toUpperCase())}</span>${esc(who)}</span>` : '<span class="ins-sub">Unassigned</span>'}</td>
       <td><div class="pay-acts">
@@ -180,7 +262,7 @@ function payRenderBills() {
         </div>` : ''}
       </div></td>
     </tr>`
-  }).join('') + `<tr class="pay-total">${isAdmin ? '<td></td>' : ''}<td>Total (${rows.length})</td>
+  }).join('') + `<tr class="pay-total">${isAdmin ? '<td class="pay-chkCol"></td>' : ''}<td>Total (${rows.length})</td>
       <td class="r">${payMoney(sum(rows, r => payNum(r.amount)))}</td>
       <td class="r">${payMoney(sum(rows, payCustRecv))}</td>
       <td class="r">${payMoney(sum(rows, payInsRecv))}</td>
