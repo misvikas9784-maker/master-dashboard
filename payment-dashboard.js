@@ -298,8 +298,11 @@ function payRenderBills() {
     const who = payUserName(r.assigned_to)
     const pipeName = payPipeName(r.pipeline_id) || '-'
     const pCn = payCnPending(r)
-    const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
-    const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
+    const cnList = payEnt(r.id).filter(e => e.kind === 'credit_note')
+    const cnApprovedList = cnList.filter(e => !e.cn_status || e.cn_status === 'approved')
+    const cnPendingList = cnList.filter(e => e.cn_status === 'pending')
+    const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by) || payUserName(e.approver_id)).filter(Boolean))]
+    const pendNames = [...new Set(cnPendingList.map(e => payUserName(e.approver_id) || payUserName(e.requested_by)).filter(Boolean))]
     return `<tr>
       ${isAdmin ? `<td class="pay-chkCol" style="${chkCellStyle}"><div style="width:15px;height:15px;margin:0 auto;display:flex;align-items:center;justify-content:center;"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></div></td>` : ''}
       <td title="${esc(r.party)}"><b class="pay-ell">${esc(r.party)}</b></td>
@@ -311,7 +314,7 @@ function payRenderBills() {
       <td class="r">${payMoney(payInsRecv(r))}</td>
       <td class="r">${payMoney(payTdsSum(r))}</td>
       <td class="r">${payMoney(payTcsSum(r))}</td>
-      <td class="r">${payMoney(payCnApproved(r))}${approvers.length ? ` <small class="ins-sub">(${esc(approvers.join(', '))})</small>` : ''}${pCn ? ` <small class="ins-amber">+${payMoney(pCn)}</small>` : ''}</td>
+      <td class="r">${payMoney(payCnApproved(r))}${approvers.length ? ` <small class="ins-sub">(${esc(approvers.join(', '))})</small>` : ''}${pCn ? ` <small class="ins-amber">+${payMoney(pCn)}${pendNames.length ? ' (' + esc(pendNames.join(', ')) + ')' : ''}</small>` : ''}</td>
       <td class="r"><b>${payMoney(payBal(r))}</b></td>
       <td>${payFmt(r.due_date)}${late ? ` <small class="ins-red">(${late}d late)</small>` : (r.credit_days ? ` <small class="ins-sub">(${r.credit_days}d)</small>` : '')}</td>
       <td><span class="pay-badge ${s}">${payLabel[s]}</span></td>
