@@ -145,7 +145,25 @@ function payState(r) {
   return (payRecv(r) + payAdj(r)) > 0 ? 'partial' : 'pending'
 }
 const payLabel = { paid: 'Paid', partial: 'Partial', pending: 'Pending', overdue: 'Overdue' }
-const payScope = () => payRows.filter(r => payPipe === 'all' || r.pipeline_id === payPipe)
+
+// Multi-pipeline access filter: user sees only pipelines they have access to (or assigned bills)
+const payMyPipeIds = () => new Set(payAccess.filter(a => a.user_id === payMe).map(a => a.pipeline_id))
+const payVisiblePipes = () => {
+  if (payIsAdmin()) return payPipes
+  const myP = payMyPipeIds()
+  const assignedP = new Set(payRows.filter(r => r.assigned_to === payMe && r.pipeline_id).map(r => r.pipeline_id))
+  return payPipes.filter(p => myP.has(p.id) || assignedP.has(p.id))
+}
+const payScope = () => {
+  const vis = new Set(payVisiblePipes().map(p => p.id))
+  return payRows.filter(r => {
+    if (!payIsAdmin()) {
+      const allowed = r.assigned_to === payMe || (r.pipeline_id && vis.has(r.pipeline_id))
+      if (!allowed) return false
+    }
+    return payPipe === 'all' || r.pipeline_id === payPipe
+  })
+}
 
 const payKinds = {
   receipt: { label: 'Customer' }, insurance_receipt: { label: 'Insurance' },
@@ -207,15 +225,22 @@ async function payBulkUpdate(groups) {
 }
 
 function payFillSelects() {
-  const opts = payPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
-  if (payPipe !== 'all' && !payPipes.find(p => p.id === payPipe)) payPipe = 'all'
+  const vPipes = payVisiblePipes()
+  const opts = vPipes.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')
+  if (payPipe !== 'all' && !vPipes.find(p => p.id === payPipe)) payPipe = 'all'
+  if (!payIsAdmin() && vPipes.length === 1) payPipe = vPipes[0].id
   const top = document.getElementById('pay-pipe')
-  top.innerHTML = '<option value="all">All Pipelines</option>' + opts
+  const allLabel = payIsAdmin() ? 'All Pipelines' : (vPipes.length ? 'All My Pipelines' : 'No Pipeline Access')
+  top.innerHTML = (payIsAdmin() || vPipes.length !== 1 ? `<option value="all">${allLabel}</option>` : '') + opts
   top.value = payPipe
   const f = document.getElementById('pay-pipeSel')
-  if (f) { const keep = f.value; f.innerHTML = '<option value="">-- No pipeline --</option>' + opts; f.value = keep }
+  if (f) {
+    const keep = f.value
+    f.innerHTML = (payIsAdmin() ? '<option value="">-- No pipeline --</option>' : '') + opts
+    f.value = vPipes.some(p => p.id === keep) ? keep : (vPipes[0] ? vPipes[0].id : '')
+  }
   const s = document.getElementById('pay-assign')
-  if (s) { const k = s.value; s.innerHTML = payUserOptions(k, '-- Auto (pipeline team) --') }
+  if (s) payFormPipe()
 }
 function payApplyRole() {
   const a = payIsAdmin()
@@ -311,14 +336,27 @@ function payClearForm() {
   PAY_FIELDS.filter(f => f.form !== false).forEach(f => { document.getElementById(f.id).value = '' })
   document.getElementById('pay-billdate').value = payToday()
   document.getElementById('pay-assign').value = ''
-  document.getElementById('pay-pipeSel').value = payPipe !== 'all' ? payPipe : (payPipes[0] ? payPipes[0].id : '')
+  const vPipes = payVisiblePipes()
+  document.getElementById('pay-pipeSel').value = payPipe !== 'all' ? payPipe : (vPipes[0] ? vPipes[0].id : '')
   document.getElementById('pay-pipeSel').parentElement.style.display = payPipe === 'all' ? '' : 'none'
   payFormPipe()
 }
 function payFormPipe() {
-  const p = payPipes.find(x => x.id === document.getElementById('pay-pipeSel').value)
+  const pid = document.getElementById('pay-pipeSel').value
+  const p = payPipes.find(x => x.id === pid)
   const d = document.getElementById('pay-days')
   if (p && p.default_days && !d.value && !payEditId) d.value = p.default_days
+  const s = document.getElementById('pay-assign')
+  if (s) {
+    const keep = s.value
+    const team = pid ? payTeam(pid) : []
+    const inTeam = payUsers.filter(u => team.includes(u.id))
+    const others = payUsers.filter(u => !team.includes(u.id))
+    const opt = (u, tag) => `<option value="${u.id}" ${u.id === keep ? 'selected' : ''}>${esc(u.full_name || u.email)}${tag}</option>`
+    s.innerHTML = '<option value="">-- Auto (pipeline team) --</option>' +
+      inTeam.map(u => opt(u, pid ? ' (Team)' : '')).join('') +
+      others.map(u => opt(u, '')).join('')
+  }
 }
 function payEdit(id) {
   const r = payRows.find(x => x.id === id); if (!r) return
@@ -327,6 +365,7 @@ function payEdit(id) {
   document.getElementById('pay-formTitle').textContent = 'Edit Payment'
   document.getElementById('pay-pipeSel').value = r.pipeline_id || ''
   PAY_FIELDS.filter(f => f.form !== false).forEach(f => { document.getElementById(f.id).value = r[f.k] ?? '' })
+  payFormPipe()
   document.getElementById('pay-assign').value = r.assigned_to || ''
   document.getElementById('pay-formBox').style.display = 'block'
   window.scrollTo(0, 0)
@@ -360,6 +399,11 @@ async function paySave() {
   const q = payEditId ? db.from('pay_payments').update(row).eq('id', payEditId) : db.from('pay_payments').insert([row])
   const { error } = await q
   if (error) { showPopup('Could not save', error.message, true); return }
+  if (payIsAdmin() && pipe && row.assigned_to) {
+    await db.from('pay_pipeline_access')
+      .upsert([{ pipeline_id: pipe, user_id: row.assigned_to }], { onConflict: 'pipeline_id,user_id', ignoreDuplicates: true })
+    if (typeof payEnsureModule === 'function') await payEnsureModule(row.assigned_to)
+  }
   if (payEditId) await paySyncPaidStatus(payEditId)
   const wasEdit = !!payEditId
   payEditId = null
@@ -947,7 +991,7 @@ const payAgg = list => {
 }
 function payGroups() {
   const rows = payScope()
-  const byPipe = payPipes.filter(p => payPipe === 'all' || p.id === payPipe)
+  const byPipe = payVisiblePipes().filter(p => payPipe === 'all' || p.id === payPipe)
     .map(p => ({ name: p.name, list: rows.filter(r => r.pipeline_id === p.id) }))
   const noPipe = rows.filter(r => !r.pipeline_id)
   if (noPipe.length) byPipe.push({ name: 'No pipeline', list: noPipe })
