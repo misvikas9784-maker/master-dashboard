@@ -1,4 +1,4 @@
-// ================= PAYMENT: DASHBOARD LAYOUT (compact single-line + Select All & Bulk Delete/Transfer) =================
+// ================= PAYMENT: DASHBOARD LAYOUT (compact single-line + separate columns + Select All & Bulk Delete/Transfer) =================
 // Loaded after payment.js and payment-settings.js.
 
 (function injectPayCompactStyles() {
@@ -34,7 +34,7 @@
     }
     table.pay-dash th,
     table.pay-dash td {
-      padding: 5px 6px !important;
+      padding: 5px 7px !important;
       vertical-align: middle;
       white-space: nowrap;
       font-size: 12.5px;
@@ -52,12 +52,21 @@
       vertical-align: middle;
       cursor: pointer;
     }
-    table.pay-dash .pay-billOneLine {
-      display: block;
-      max-width: 260px;
-      white-space: nowrap;
+    table.pay-dash .pay-ell {
+      display: inline-block;
+      max-width: 170px;
       overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    table.pay-dash .pay-ell-sm {
+      display: inline-block;
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
     }
     table.pay-dash .pay-who {
       display: inline-flex;
@@ -211,9 +220,12 @@ function payRenderBills() {
   const table = document.getElementById('pay-list').closest('table')
   table.classList.remove('pay-wide')
   table.classList.add('pay-dash')
+  if (table.parentElement) table.parentElement.style.overflowX = 'auto'
+
   table.querySelector('thead').innerHTML = `<tr>
     ${isAdmin ? '<th class="pay-chkCol"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
-    <th>Bill / Party</th><th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
+    <th>Party</th><th>Bill No</th><th>Bill Date</th><th>Outlet / Pipeline</th>
+    <th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
     <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
     <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
 
@@ -221,7 +233,7 @@ function payRenderBills() {
   const list = document.getElementById('pay-list')
   if (!rows.length) {
     if (bar) bar.style.display = 'none'
-    list.innerHTML = `<tr><td colspan="${isAdmin ? 13 : 12}"><div class="empty" style="margin:8px">No payments found</div></td></tr>`
+    list.innerHTML = `<tr><td colspan="${isAdmin ? 16 : 15}"><div class="empty" style="margin:8px">No payments found</div></td></tr>`
     return
   }
 
@@ -229,15 +241,16 @@ function payRenderBills() {
     const s = payState(r)
     const late = s === 'overdue' && r.due_date ? payDiff(r.due_date) : 0
     const who = payUserName(r.assigned_to)
+    const pipeName = payPipeName(r.pipeline_id) || '-'
     const pCn = payCnPending(r)
     const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
     const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
-    const billMeta = `${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}`
     return `<tr>
       ${isAdmin ? `<td class="pay-chkCol"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
-      <td title="${esc(r.party)} · ${billMeta}">
-        <div class="pay-billOneLine"><b>${esc(r.party)}</b> <small class="ins-sub">· ${billMeta}</small></div>
-      </td>
+      <td title="${esc(r.party)}"><b class="pay-ell">${esc(r.party)}</b></td>
+      <td>${esc(r.invoice_no || '-')}</td>
+      <td>${payFmt(r.bill_date)}</td>
+      <td title="${esc(pipeName)}"><span class="pay-ell-sm ins-sub">${esc(pipeName)}</span></td>
       <td class="r">${payMoney(r.amount)}</td>
       <td class="r">${payMoney(payCustRecv(r))}</td>
       <td class="r">${payMoney(payInsRecv(r))}</td>
@@ -262,7 +275,7 @@ function payRenderBills() {
         </div>` : ''}
       </div></td>
     </tr>`
-  }).join('') + `<tr class="pay-total">${isAdmin ? '<td class="pay-chkCol"></td>' : ''}<td>Total (${rows.length})</td>
+  }).join('') + `<tr class="pay-total">${isAdmin ? '<td class="pay-chkCol"></td>' : ''}<td colspan="4">Total (${rows.length})</td>
       <td class="r">${payMoney(sum(rows, r => payNum(r.amount)))}</td>
       <td class="r">${payMoney(sum(rows, payCustRecv))}</td>
       <td class="r">${payMoney(sum(rows, payInsRecv))}</td>
