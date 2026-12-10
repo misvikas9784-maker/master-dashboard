@@ -1,4 +1,4 @@
-// ================= PAYMENT: DASHBOARD LAYOUT (with Select All & Bulk Delete / Transfer) =================
+// ================= PAYMENT: DASHBOARD LAYOUT (compact + Select All & Bulk Delete/Transfer) =================
 // Loaded after payment.js and payment-settings.js.
 
 const paySelectedIds = () => [...document.querySelectorAll('.pay-rowChk:checked')].map(c => c.value)
@@ -31,7 +31,7 @@ function payBulkSync() {
     <div class="pay-acts">
       <button type="button" class="btn small light" onclick="payBulkClear()">Clear</button>
       <button type="button" class="btn small light" onclick="payBulkTransferOpen()">⇄ Transfer (${sel.length})</button>
-      <button type="button" class="btn small danger" onclick="payBulkDelete()">🗑️ Delete Selected (${sel.length})</button>
+      <button type="button" class="btn small danger" onclick="payBulkDelete()">🗑️ Delete (${sel.length})</button>
     </div>`
 }
 
@@ -119,21 +119,21 @@ function payRenderBills() {
     kpi('overdue', 'bad', '⚠️', 'Overdue', payMoney(sum(od, payBal)), od.length + ' bills')
 
   const isAdmin = payIsAdmin()
-  const table = document.getElementById('pay-list').closest('table')
-  const tableCard = table.closest('.card')
+  const filtersEl = document.querySelector('#pay-v-bills .pay-filters')
   let bar = document.getElementById('pay-bulkBar')
-  if (!bar && tableCard && tableCard.parentNode) {
+  if (!bar && filtersEl && filtersEl.parentNode) {
     bar = document.createElement('div')
     bar.id = 'pay-bulkBar'
     bar.className = 'card'
-    bar.style.cssText = 'display:none;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;margin-bottom:10px;border-left:4px solid var(--accent);'
-    tableCard.parentNode.insertBefore(bar, tableCard)
+    bar.style.cssText = 'display:none;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;margin-bottom:10px;border-left:4px solid var(--accent);'
+    filtersEl.parentNode.insertBefore(bar, filtersEl)
   }
 
+  const table = document.getElementById('pay-list').closest('table')
   table.classList.remove('pay-wide')
   table.classList.add('pay-dash')
   table.querySelector('thead').innerHTML = `<tr>
-    ${isAdmin ? '<th style="width:36px"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
+    ${isAdmin ? '<th style="width:28px;padding:10px 4px 10px 12px"><input type="checkbox" id="pay-selAll" title="Select all" onchange="payToggleAllBills(this.checked)"></th>' : ''}
     <th>Bill / Party</th><th class="r">Amount</th><th class="r">Customer</th><th class="r">Insurance</th>
     <th class="r">TDS</th><th class="r">TCS</th><th class="r">Credit Note</th><th class="r">Balance</th>
     <th>Due Date</th><th>Status</th><th>Assigned To</th><th>Action</th></tr>`
@@ -154,7 +154,7 @@ function payRenderBills() {
     const cnApprovedList = payEnt(r.id).filter(e => e.kind === 'credit_note' && (!e.cn_status || e.cn_status === 'approved'))
     const approvers = [...new Set(cnApprovedList.map(e => e.approved_by_name || payUserName(e.approved_by)).filter(Boolean))]
     return `<tr>
-      ${isAdmin ? `<td><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
+      ${isAdmin ? `<td style="width:28px;padding:10px 4px 10px 12px"><input type="checkbox" class="pay-rowChk" value="${r.id}" onchange="payBulkSync()"></td>` : ''}
       <td><b>${esc(r.party)}</b><br><small class="ins-sub">${esc(r.invoice_no || '-')} · ${payFmt(r.bill_date)} · ${esc(payPipeName(r.pipeline_id))}</small></td>
       <td class="r">${payMoney(r.amount)}</td>
       <td class="r">${payMoney(payCustRecv(r))}</td>
@@ -169,10 +169,11 @@ function payRenderBills() {
       <td><div class="pay-acts">
         ${payCanEntry(r) && s !== 'paid' ? `<button class="btn small" onclick="payEntryOpen('${r.id}')">+ Entry</button>` : ''}
         <button class="btn small light" onclick="payHistory('${r.id}')">Ledger</button>
-        ${isAdmin ? `<button class="btn small light" onclick="payTransferBillOpen('${r.id}')" title="Transfer bill">⇄ Transfer</button>
+        ${isAdmin ? `<button class="btn small light" onclick="payTransferBillOpen('${r.id}')" title="Transfer bill">⇄</button>
         <div class="pay-more">
           <button class="btn small light" type="button" onclick="payMoreToggle(this, event)">⋯</button>
           <div class="pay-menu">
+            <button type="button" onclick="payTransferBillOpen('${r.id}')">Transfer</button>
             <button type="button" onclick="payEdit('${r.id}')">Edit</button>
             <button type="button" class="danger" onclick="payDelete('${r.id}')">Delete</button>
           </div>
