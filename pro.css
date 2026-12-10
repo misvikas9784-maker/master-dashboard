@@ -771,3 +771,10 @@ th.c, td.c { text-align: center; }
 [data-theme="dark"] .login-panelHead h3 { color: #ffffff !important; }
 [data-theme="dark"] .login-panel input { background: #0b1210 !important; border-color: #293e38 !important; color: #eaf3f0 !important; }
 [data-theme="dark"] .login-panel .pass-wrap .eye, [data-theme="dark"] .forgot { color: #5eead4 !important; }
+
+/* ---------- Unified Import Tabs & Settings Polish ---------- */
+.pm-head { flex-wrap: wrap; }
+.pm-headBtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pm-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.pay-impTabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 16px; }
+.pi-saved { margin: 8px 0 16px; }
