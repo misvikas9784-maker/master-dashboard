@@ -267,9 +267,13 @@ function paySetView(v) {
 function payUpdateCnBadge() {
   const tab = document.getElementById('pay-tabCn')
   if (!tab) return
+  const allBillIds = new Set(payRows.map(r => r.id))
   const scopeIds = new Set(payScope().map(r => r.id))
+  const inScopeOrMine = e =>
+    scopeIds.has(e.payment_id) ||
+    ((payPipe === 'all' || !allBillIds.has(e.payment_id)) && (e.approver_id === payMe || e.requested_by === payMe))
   const myPending = payEntries.filter(e =>
-    e.kind === 'credit_note' && e.cn_status === 'pending' && scopeIds.has(e.payment_id) &&
+    e.kind === 'credit_note' && e.cn_status === 'pending' && inScopeOrMine(e) &&
     e.approver_id === payMe && (!e.requested_by || e.requested_by !== payMe)
   ).length
   const adminPending = (!myPending && payIsAdmin()) ? payEntries.filter(e =>
@@ -486,10 +490,12 @@ function payRenderFollow() {
   const today = act.filter(x => payDiff(x.f.fu_date) === 0).length
   const upcoming = act.length - late - today
 
+  const allBillMap = new Map(payRows.map(r => [r.id, r]))
   const scopeMap = new Map(payScope().map(r => [r.id, r]))
   const myCnFus = payEntries.filter(e =>
     e.kind === 'credit_note' && e.cn_status === 'pending' &&
-    scopeMap.has(e.payment_id) && e.approver_id === payMe && (!e.requested_by || e.requested_by !== payMe)
+    (scopeMap.has(e.payment_id) || payPipe === 'all' || !allBillMap.has(e.payment_id)) &&
+    e.approver_id === payMe && (!e.requested_by || e.requested_by !== payMe)
   )
 
   const cntEl = document.getElementById('pay-fuCount')
@@ -526,7 +532,7 @@ function payRenderFollow() {
       <div class="tableWrap"><table>
         <thead><tr><th>Party / Invoice</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>From</th><th>Action</th></tr></thead>
         <tbody>${myCnFus.map(e => {
-          const b = scopeMap.get(e.payment_id) || {}
+          const b = scopeMap.get(e.payment_id) || allBillMap.get(e.payment_id) || {}
           return `<tr>
             <td><b>${esc(b.party || '-')}</b><br><small class="ins-sub">${esc(b.invoice_no || '-')}</small></td>
             <td>${esc(e.receipt_no || '-')}</td>
@@ -630,9 +636,17 @@ async function payFuSave(pid, fid) {
 function payRenderCn() {
   const root = document.getElementById('pay-v-cn')
   if (!root) return
+  const allBillMap = new Map(payRows.map(r => [r.id, r]))
   const scopeMap = new Map(payScope().map(r => [r.id, r]))
+  const getBill = pid => scopeMap.get(pid) || allBillMap.get(pid) || {}
+
   const allCn = payEntries
-    .filter(e => e.kind === 'credit_note' && scopeMap.has(e.payment_id))
+    .filter(e => {
+      if (e.kind !== 'credit_note') return false
+      if (scopeMap.has(e.payment_id)) return true
+      if ((payPipe === 'all' || !allBillMap.has(e.payment_id)) && (e.approver_id === payMe || e.requested_by === payMe)) return true
+      return false
+    })
     .slice()
 
   const stOf = e => e.cn_status || 'approved'
@@ -652,7 +666,7 @@ function payRenderCn() {
     else if (curFilter === 'sent' && e.requested_by !== payMe) return false
     else if (['pending', 'approved', 'rejected'].includes(curFilter) && st !== curFilter) return false
     if (term) {
-      const b = scopeMap.get(e.payment_id) || {}
+      const b = getBill(e.payment_id)
       const hay = [b.party, b.invoice_no, e.receipt_no, e.remark, payUserName(e.requested_by), payUserName(e.approver_id), e.approved_by_name].join(' ').toLowerCase()
       if (!hay.includes(term)) return false
     }
@@ -701,7 +715,7 @@ function payRenderCn() {
       <thead><tr><th>Date</th><th>Bill / Party</th><th>Receipt No</th><th class="r">CN Amount</th><th>Remark</th><th>Requested By</th><th>Follow-up To</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>
         ${filtered.length ? filtered.map(e => {
-          const b = scopeMap.get(e.payment_id) || {}
+          const b = getBill(e.payment_id)
           const st = stOf(e)
           const mine = st === 'pending' && isForMe(e)
           const canApprove = st === 'pending' && (!e.requested_by || e.requested_by !== payMe) && (e.approver_id === payMe || payIsAdmin())
@@ -726,7 +740,7 @@ function payRenderCn() {
             <td><div class="pay-acts">
               ${canApprove ? `<button class="btn small" onclick="payCnDecide('${e.id}','approved')">Yes</button>
                 <button class="btn small danger" onclick="payCnDecide('${e.id}','rejected')">No</button>` : ''}
-              <button class="btn small light" onclick="payHistory('${e.payment_id}')">Ledger</button>
+              ${allBillMap.has(e.payment_id) ? `<button class="btn small light" onclick="payHistory('${e.payment_id}')">Ledger</button>` : ''}
             </div></td>
           </tr>`
         }).join('') : '<tr><td colspan="9"><div class="empty" style="margin:8px">No Credit Notes found</div></td></tr>'}
