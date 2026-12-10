@@ -1,6 +1,8 @@
-// ================= PAYMENT SETTINGS (3-outlet pipelines, team access, transfer modal, sheet sync) =================
+// ================= PAYMENT SETTINGS (3-outlet pipelines, transfer modal, 5-min Google Sheet auto-sync) =================
 let payNewOpen = false
 let paySyncPreviewCache = {}
+let paySyncRunning = false
+let paySyncTimer = null
 
 const payInitial = u => esc((u.full_name || u.email || '?').charAt(0).toUpperCase())
 const payULabel = u => esc(u.full_name || u.email)
@@ -40,7 +42,9 @@ function payRenderSettings() {
       <div class="pay-grid">
         <div><label>Pipeline / Outlet Name *</label><input id="pay-newPipe" placeholder="e.g. Outlet 1 - Sales"></div>
         <div><label>Credit Days (default)</label><input id="pay-newDays" type="number" placeholder="e.g. 30"></div>
-        <div><label>Google Sheet CSV Link (optional)</label><input id="pay-newSyUrl" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
+        <div><label>Google Sheet Link (optional)</label><input id="pay-newSyUrl" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+        <div><label>Sheet Tab Name (optional)</label><input id="pay-newSyTab" placeholder="e.g. Sheet1"></div>
+        <div><label>Sheet Range (optional)</label><input id="pay-newSyRange" placeholder="e.g. A1:H200 or A2:H"></div>
       </div>
       <label>Team Members (only selected users can access this pipeline)</label>
       <div style="margin:6px 0 14px">${payUserDropdownHtml('ps-teamDd', 'pay-newTeam', '-- Select Team Members --', '')}</div>
@@ -62,7 +66,7 @@ function payRenderSettings() {
           <div class="pm-name">${esc(p.name)}</div>
           <div class="pm-chips">
             <span class="pm-chip">${p.default_days ? p.default_days + ' days credit' : 'No default credit'}</span>
-            ${pipeSyncs.map(s => `<span class="pm-chip pm-chip-blue">📊 ${esc(s.name)}</span>`).join('')}
+            ${pipeSyncs.map(s => `<span class="pm-chip pm-chip-blue">📊 ${esc(s.name)}${s.auto ? ' · ⏱️5m' : ''}</span>`).join('')}
           </div>
         </div>
         <div class="pm-actions">
@@ -106,8 +110,8 @@ function payRenderSettings() {
     <div class="card pm-card" style="margin-top:18px">
       <div class="pm-top" style="margin-bottom:12px">
         <div>
-          <div class="pm-name">Connected Google Sheets</div>
-          <small class="ins-sub">Manage saved sheet connections. You can also sync or add new sheets directly from "Import Billing".</small>
+          <div class="pm-name">Connected Google Sheets (Auto-Sync Every 5 Min)</div>
+          <small class="ins-sub">Sheets with Auto-5m ON automatically sync every 5 minutes while Admin is signed in.</small>
         </div>
         <button class="btn small light" onclick="payImportOpen('sheet')">+ Connect / Import Sheet</button>
       </div>
@@ -116,10 +120,12 @@ function payRenderSettings() {
           <div class="pm-member">
             <div class="pm-mname">
               <b>${esc(s.name)}</b>
-              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))} · ${s.credit_days ? s.credit_days + ' days credit · ' : ''}${s.last_sync ? 'Last sync: ' + new Date(s.last_sync).toLocaleString() : 'Never synced'}</small>
+              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))}${s.sheet_name ? ' · Tab: ' + esc(s.sheet_name) : ''}${s.sheet_range ? ' · Range: ' + esc(s.sheet_range) : ''} · ${s.credit_days ? s.credit_days + 'd credit · ' : ''}${s.last_sync ? 'Last: ' + new Date(s.last_sync).toLocaleString('en-IN') : 'Never synced'}</small>
               ${s.last_result ? `<small class="ins-sub">${esc(s.last_result)}</small>` : ''}
             </div>
-            <button class="btn small" onclick="paySyncRun('${s.id}')">🔄 Sync (Confirm)</button>
+            <button class="btn small ${s.auto ? '' : 'light'}" onclick="paySyncToggleAuto('${s.id}')" title="Toggle 5-minute auto sync">⏱️ 5m: ${s.auto ? 'ON' : 'OFF'}</button>
+            <button class="btn small light" onclick="paySyncEditOpen('${s.id}')">Edit</button>
+            <button class="btn small" onclick="paySyncRun('${s.id}')">🔄 Sync</button>
             <button class="pm-x" title="Disconnect" onclick="paySyncDelete('${s.id}')">✕</button>
           </div>`).join('')}
       </div>
@@ -179,6 +185,8 @@ async function payCreatePipe() {
   const name = payVal('pay-newPipe')
   const d = parseInt(payVal('pay-newDays'), 10) || null
   const syUrl = payNormUrl(payVal('pay-newSyUrl'))
+  const syTab = (document.getElementById('pay-newSyTab') ? document.getElementById('pay-newSyTab').value.trim() : '') || null
+  const syRange = (document.getElementById('pay-newSyRange') ? document.getElementById('pay-newSyRange').value.trim() : '') || null
   const team = [...document.querySelectorAll('.pay-newTeam:checked')].map(x => x.value)
   if (!name) { showPopup('Incomplete form', 'Enter a pipeline / outlet name', true); return }
   if (syUrl && !/^https?:\/\//.test(syUrl)) { showPopup('Invalid sheet link', 'The link must start with https://', true); return }
@@ -198,7 +206,9 @@ async function payCreatePipe() {
       pipeline_id: data.id,
       credit_days: d,
       user_ids: team,
-      auto: false
+      sheet_name: syTab,
+      sheet_range: syRange,
+      auto: true
     }]).select().single()
     if (!syErr && syData) createdSyncId = syData.id
   }
@@ -398,14 +408,53 @@ async function payTransfer() {
   payInit()
 }
 
-// ================= GOOGLE SHEET SYNC (Confirm modal) =================
-function payNormUrl(u) {
-  u = String(u || '').trim()
-  if (/\/pubhtml/.test(u)) {
-    u = u.replace('/pubhtml', '/pub')
-    if (!/output=csv/.test(u)) u += (u.includes('?') ? '&' : '?') + 'output=csv'
+// ================= GOOGLE SHEET SYNC (Manual Confirm + Edit + 5-Min Auto Sync) =================
+function paySyncEditOpen(id) {
+  const s = paySyncs.find(x => x.id === id); if (!s) return
+  document.getElementById('pay-modalBody').innerHTML = `
+    <h3>Edit Google Sheet Sync</h3>
+    <div class="ins-grid2">
+      <div><label>Connection Name *</label><input id="se-name" value="${esc(s.name)}"></div>
+      <div><label>Credit Days</label><input id="se-days" type="number" value="${s.credit_days || ''}" placeholder="e.g. 30"></div>
+      <div style="grid-column:1/-1"><label>Google Sheet Link *</label><input id="se-url" value="${esc(s.url)}"></div>
+      <div><label>Sheet Name / Tab Name (optional)</label><input id="se-tab" value="${esc(s.sheet_name || '')}" placeholder="e.g. Sheet1"></div>
+      <div><label>Range (optional)</label><input id="se-range" value="${esc(s.sheet_range || '')}" placeholder="e.g. A1:H200 or A2:H"></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="se-auto" ${s.auto ? 'checked' : ''}> ⏱️ Auto-sync every 5 minutes</label>
+    <div class="pay-acts">
+      <button class="btn" onclick="paySyncEditSave('${id}')">Save Changes</button>
+      <button class="btn light" onclick="payModalClose()">Cancel</button>
+    </div>`
+  document.getElementById('pay-modal').style.display = 'flex'
+}
+
+async function paySyncEditSave(id) {
+  const name = payVal('se-name')
+  const url = payNormUrl(payVal('se-url'))
+  const sName = payVal('se-tab') || null
+  const sRange = payVal('se-range') || null
+  const days = parseInt(payVal('se-days'), 10) || null
+  const auto = document.getElementById('se-auto').checked
+  if (!name || !url || !/^https?:\/\//.test(url)) {
+    showPopup('Invalid input', 'Enter a valid name and https:// Google Sheet link', true); return
   }
-  return u
+  const { error } = await db.from('pay_sync').update({
+    name, url, sheet_name: sName, sheet_range: sRange, credit_days: days, auto
+  }).eq('id', id)
+  if (error) { showPopup('Error', error.message, true); return }
+  payModalClose()
+  showPopup('Updated', name + ' saved.', false)
+  payInit()
+}
+
+async function paySyncToggleAuto(id) {
+  const s = paySyncs.find(x => x.id === id); if (!s) return
+  const next = !s.auto
+  const { error } = await db.from('pay_sync').update({ auto: next }).eq('id', id)
+  if (error) { show('Error: ' + error.message, true); return }
+  s.auto = next
+  show(s.name + ': 5-min Auto-Sync ' + (next ? 'ON' : 'OFF'), false)
+  payRenderSettings()
 }
 
 async function paySyncDelete(id) {
@@ -421,17 +470,10 @@ async function paySyncRun(id) {
     showPopup('Pipeline required', 'Changes only apply when a Pipeline is created and linked to this sheet.', true)
     return
   }
-  if (typeof XLSX === 'undefined') { showPopup('Sync failed', 'The Excel library did not load. Please refresh the page.', true); return }
   try {
     show('Reading ' + s.name + '...', false)
-    const res = await fetch(payNormUrl(s.url), { cache: 'no-store' })
-    if (!res.ok) throw new Error('The sheet could not be opened (HTTP ' + res.status + '). Check that it is published to the web.')
-    const text = await res.text()
-    if (text.trim().startsWith('<')) throw new Error('The link is not a published CSV link. Use File > Share > Publish to web > CSV.')
-    const wb = XLSX.read(text, { type: 'string', raw: true })
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true })
-      .filter(r => r.some(c => String(c).trim() !== ''))
-    if (rows.length < 2) throw new Error('The sheet has no data rows.')
+    const rows = await payReadGoogleSheet(s.url, s.sheet_name, s.sheet_range)
+    if (rows.length < 2) throw new Error('The sheet/range has no data rows.')
     const head = rows[0].map((h, i) => String(h).trim() || ('Column ' + (i + 1)))
     const map = payAutoMap(head)
     if (map.party < 0 || map.amount < 0)
@@ -450,7 +492,8 @@ async function paySyncRun(id) {
     paySyncPreviewCache[id] = { s, built }
     document.getElementById('pay-modalBody').innerHTML = `
       <h3>Confirm Google Sheet Sync</h3>
-      <p class="ins-note">Sheet: <b>${esc(s.name)}</b> · Pipeline: <b>${esc(payPipeName(s.pipeline_id))}</b></p>
+      <p class="ins-note">Sheet: <b>${esc(s.name)}</b> · Pipeline: <b>${esc(payPipeName(s.pipeline_id))}</b>
+      ${s.sheet_name ? ` · Tab: <b>${esc(s.sheet_name)}</b>` : ''}${s.sheet_range ? ` · Range: <b>${esc(s.sheet_range)}</b>` : ''}</p>
       <div class="ins-impPrev">
         <p><b>${built.length}</b> total rows · <span class="ins-old"><b>${ok}</b> new to apply</span> · ${dup} duplicate · <span class="ins-red">${bad} invalid</span></p>
         <p class="ins-sub">Changes will only apply to pipeline <b>${esc(payPipeName(s.pipeline_id))}</b> after you click Confirm.</p>
@@ -486,4 +529,52 @@ async function paySyncConfirm(id) {
   }
 }
 
-async function paySyncAuto() {}
+function payEnsureAutoTimer() {
+  if (paySyncTimer || !payIsAdmin()) return
+  paySyncTimer = setInterval(() => {
+    if (payLoaded && payIsAdmin()) paySyncAuto(true)
+  }, 5 * 60 * 1000)
+}
+
+async function paySyncAuto() {
+  payEnsureAutoTimer()
+  if (!payIsAdmin() || paySyncRunning || typeof XLSX === 'undefined') return
+  const list = paySyncs.filter(s => s.auto && s.pipeline_id && payPipes.some(p => p.id === s.pipeline_id))
+  if (!list.length) return
+
+  paySyncRunning = true
+  let totalAdded = 0
+  try {
+    for (const s of list) {
+      if (s.last_sync && (Date.now() - new Date(s.last_sync).getTime() < 4.5 * 60 * 1000)) continue
+      try {
+        const rows = await payReadGoogleSheet(s.url, s.sheet_name, s.sheet_range)
+        if (rows.length < 2) continue
+        const head = rows[0].map((h, i) => String(h).trim() || ('Column ' + (i + 1)))
+        const map = payAutoMap(head)
+        if (map.party < 0 || map.amount < 0) continue
+        const out = await payCommit(payBuildRows(rows.slice(1), map), {
+          pipe: s.pipeline_id, days: s.credit_days, chosen: s.user_ids || []
+        })
+        const msg = `Auto: ${out.added} added, ${out.dup} dup` + (out.split ? ' · ' + out.split : '')
+        const now = new Date().toISOString()
+        s.last_sync = now
+        s.last_result = msg
+        await db.from('pay_sync').update({ last_sync: now, last_result: msg, confirmed: true }).eq('id', s.id)
+        if (out.added > 0) {
+          totalAdded += out.added
+          const { data: freshRows } = await db.from('pay_payments').select('*').order('created_at', { ascending: false })
+          if (freshRows) payRows = freshRows
+        }
+      } catch (err) {
+        await db.from('pay_sync').update({ last_sync: new Date().toISOString(), last_result: 'Auto error: ' + err.message }).eq('id', s.id)
+      }
+    }
+    if (totalAdded > 0) {
+      show(`⏱️ Auto-sync: ${totalAdded} new bill${totalAdded === 1 ? '' : 's'} added`, false)
+      await payInit()
+    }
+  } finally {
+    paySyncRunning = false
+  }
+}
