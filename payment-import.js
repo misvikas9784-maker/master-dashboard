@@ -43,6 +43,7 @@ async function payReadGoogleSheet(rawUrl, sheetName, sheetRange) {
   const url = payNormUrl(rawUrl)
   const sName = String(sheetName || '').trim()
   const sRange = String(sheetRange || '').trim()
+  const bust = u => (u.includes('?') ? '&' : '?') + '_ts=' + Date.now()
 
   // 1) Normal Google Sheet link (/spreadsheets/d/<ID>/...) -> GViz CSV supports both sheet= & range=
   const stdMatch = !/\/spreadsheets\/d\/e\//.test(url) && url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/)
@@ -52,7 +53,7 @@ async function payReadGoogleSheet(rawUrl, sheetName, sheetRange) {
     if (sName) gviz += '&sheet=' + encodeURIComponent(sName)
     else if (gm) gviz += '&gid=' + gm[1]
     if (sRange) gviz += '&range=' + encodeURIComponent(sRange)
-    const res = await fetch(gviz, { cache: 'no-store' })
+    const res = await fetch(gviz + bust(gviz), { cache: 'no-store' })
     if (!res.ok) throw new Error('Sheet could not be opened (HTTP ' + res.status + '). Share it as "Anyone with link can view" or Publish to web.')
     const text = await res.text()
     if (text.trim().startsWith('<')) throw new Error('Sheet is private. Set Share > Anyone with link (Viewer), or use Publish to web > CSV.')
@@ -65,7 +66,8 @@ async function payReadGoogleSheet(rawUrl, sheetName, sheetRange) {
   if (sName && /\/pub/.test(url)) {
     try {
       const xUrl = url.replace(/([?&])output=csv/i, '$1output=xlsx').replace(/([?&])single=true/gi, '')
-      const resX = await fetch(xUrl + (xUrl.includes('output=') ? '' : (xUrl.includes('?') ? '&' : '?') + 'output=xlsx'), { cache: 'no-store' })
+      const xFull = xUrl + (xUrl.includes('output=') ? '' : (xUrl.includes('?') ? '&' : '?') + 'output=xlsx')
+      const resX = await fetch(xFull + bust(xFull), { cache: 'no-store' })
       const ct = (resX.headers.get('content-type') || '').toLowerCase()
       if (resX.ok && !ct.includes('text/html')) {
         const buf = await resX.arrayBuffer()
@@ -79,7 +81,7 @@ async function payReadGoogleSheet(rawUrl, sheetName, sheetRange) {
   }
 
   // 3) Fallback: direct published CSV + JS range slicing
-  const res = await fetch(url, { cache: 'no-store' })
+  const res = await fetch(url + bust(url), { cache: 'no-store' })
   if (!res.ok) throw new Error('The sheet could not be opened (HTTP ' + res.status + '). Check that it is published to the web.')
   const text = await res.text()
   if (text.trim().startsWith('<')) throw new Error('The link is not a published CSV link. Use File > Share > Publish to web > CSV.')
@@ -413,21 +415,32 @@ async function payImportRun() {
       prev.innerHTML = '<span class="ins-red">No new rows (all are duplicates or invalid).</span>'
       return
     }
-    if (payImpMode === 'sheet' && payIsAdmin() && pipeId) {
+    if (payImpMode === 'sheet' && payIsAdmin()) {
       const saveEl = document.getElementById('pi-sySave')
       const autoEl = document.getElementById('pi-syAuto')
       const url = payNormUrl((document.getElementById('pi-syUrl') || {}).value)
       const sName = ((document.getElementById('pi-syTab') || {}).value || '').trim() || null
       const sRange = ((document.getElementById('pi-syRange') || {}).value || '').trim() || null
-      if (saveEl && saveEl.checked && url && !paySyncs.some(s => s.pipeline_id === pipeId && payNormUrl(s.url) === url && (s.sheet_name || null) === sName)) {
-        const syName = ((document.getElementById('pi-syName') || {}).value || '').trim() || (payPipeName(pipeId) + ' Sheet')
+      const wantAuto = !!(autoEl && autoEl.checked)
+      if (saveEl && saveEl.checked && url) {
+        const existing = paySyncs.find(s => (s.pipeline_id || null) === (pipeId || null) && payNormUrl(s.url) === url && (s.sheet_name || null) === sName)
+        const syName = ((document.getElementById('pi-syName') || {}).value || '').trim() || ((pipeId ? payPipeName(pipeId) : 'All') + ' Sheet')
         const msg = `${res.added} added, ${res.dup} duplicate, ${res.bad} invalid` + (res.split ? ' · ' + res.split : '')
-        await db.from('pay_sync').insert([{
-          name: syName, url, pipeline_id: pipeId, credit_days: days, user_ids: chosen,
-          sheet_name: sName, sheet_range: sRange,
-          auto: !!(autoEl && autoEl.checked), confirmed: true,
-          last_sync: new Date().toISOString(), last_result: msg
-        }])
+        if (!existing) {
+          const { error: syErr } = await db.from('pay_sync').insert([{
+            name: syName, url, pipeline_id: pipeId || null, credit_days: days, user_ids: chosen,
+            sheet_name: sName, sheet_range: sRange,
+            auto: wantAuto, confirmed: true,
+            last_sync: new Date().toISOString(), last_result: msg
+          }])
+          if (syErr) showPopup('Auto-sync save failed', syErr.message, true)
+        } else {
+          await db.from('pay_sync').update({
+            sheet_range: sRange, credit_days: days, user_ids: chosen,
+            auto: wantAuto, last_sync: new Date().toISOString(), last_result: msg
+          }).eq('id', existing.id)
+        }
+        if (typeof payEnsureAutoTimer === 'function') payEnsureAutoTimer()
       }
     }
     payModalClose()
