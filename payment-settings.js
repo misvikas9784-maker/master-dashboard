@@ -20,6 +20,7 @@ function payNewToggle() { payNewOpen = !payNewOpen; payRenderSettings() }
 function payRenderSettings() {
   const root = document.getElementById('pay-v-settings')
   if (!payIsAdmin()) { root.innerHTML = ''; return }
+  payEnsureAutoTimer()
 
   const unpaidOf = (pid, uid) => payRows.filter(r => r.pipeline_id === pid && r.assigned_to === uid && payState(r) !== 'paid').length
 
@@ -120,7 +121,7 @@ function payRenderSettings() {
           <div class="pm-member">
             <div class="pm-mname">
               <b>${esc(s.name)}</b>
-              <small class="ins-sub">${esc(payPipeName(s.pipeline_id))}${s.sheet_name ? ' · Tab: ' + esc(s.sheet_name) : ''}${s.sheet_range ? ' · Range: ' + esc(s.sheet_range) : ''} · ${s.credit_days ? s.credit_days + 'd credit · ' : ''}${s.last_sync ? 'Last: ' + new Date(s.last_sync).toLocaleString('en-IN') : 'Never synced'}</small>
+              <small class="ins-sub">${esc(payPipeName(s.pipeline_id) || 'No pipeline')}${s.sheet_name ? ' · Tab: ' + esc(s.sheet_name) : ''}${s.sheet_range ? ' · Range: ' + esc(s.sheet_range) : ''} · ${s.credit_days ? s.credit_days + 'd credit · ' : ''}${s.last_sync ? 'Last: ' + new Date(s.last_sync).toLocaleString('en-IN') : 'Never synced'}</small>
               ${s.last_result ? `<small class="ins-sub">${esc(s.last_result)}</small>` : ''}
             </div>
             <button class="btn small ${s.auto ? '' : 'light'}" onclick="paySyncToggleAuto('${s.id}')" title="Toggle 5-minute auto sync">⏱️ 5m: ${s.auto ? 'ON' : 'OFF'}</button>
@@ -210,7 +211,8 @@ async function payCreatePipe() {
       sheet_range: syRange,
       auto: true
     }]).select().single()
-    if (!syErr && syData) createdSyncId = syData.id
+    if (syErr) showPopup('Sheet link save failed', syErr.message, true)
+    else if (syData) createdSyncId = syData.id
   }
   payNewOpen = false
   await payInit()
@@ -444,7 +446,8 @@ async function paySyncEditSave(id) {
   if (error) { showPopup('Error', error.message, true); return }
   payModalClose()
   showPopup('Updated', name + ' saved.', false)
-  payInit()
+  await payInit()
+  if (auto) paySyncAuto(true)
 }
 
 async function paySyncToggleAuto(id) {
@@ -455,6 +458,7 @@ async function paySyncToggleAuto(id) {
   s.auto = next
   show(s.name + ': 5-min Auto-Sync ' + (next ? 'ON' : 'OFF'), false)
   payRenderSettings()
+  if (next) paySyncAuto(true)
 }
 
 async function paySyncDelete(id) {
@@ -466,8 +470,8 @@ async function paySyncDelete(id) {
 
 async function paySyncRun(id) {
   const s = paySyncs.find(x => x.id === id); if (!s) return
-  if (!s.pipeline_id || !payPipes.some(p => p.id === s.pipeline_id)) {
-    showPopup('Pipeline required', 'Changes only apply when a Pipeline is created and linked to this sheet.', true)
+  if (s.pipeline_id && !payPipes.some(p => p.id === s.pipeline_id)) {
+    showPopup('Pipeline required', 'Changes only apply when a valid Pipeline is linked to this sheet.', true)
     return
   }
   try {
@@ -492,11 +496,11 @@ async function paySyncRun(id) {
     paySyncPreviewCache[id] = { s, built }
     document.getElementById('pay-modalBody').innerHTML = `
       <h3>Confirm Google Sheet Sync</h3>
-      <p class="ins-note">Sheet: <b>${esc(s.name)}</b> · Pipeline: <b>${esc(payPipeName(s.pipeline_id))}</b>
+      <p class="ins-note">Sheet: <b>${esc(s.name)}</b> · Pipeline: <b>${esc(payPipeName(s.pipeline_id) || 'No pipeline')}</b>
       ${s.sheet_name ? ` · Tab: <b>${esc(s.sheet_name)}</b>` : ''}${s.sheet_range ? ` · Range: <b>${esc(s.sheet_range)}</b>` : ''}</p>
       <div class="ins-impPrev">
         <p><b>${built.length}</b> total rows · <span class="ins-old"><b>${ok}</b> new to apply</span> · ${dup} duplicate · <span class="ins-red">${bad} invalid</span></p>
-        <p class="ins-sub">Changes will only apply to pipeline <b>${esc(payPipeName(s.pipeline_id))}</b> after you click Confirm.</p>
+        <p class="ins-sub">Changes will apply after you click Confirm.</p>
       </div>
       <div class="pay-acts">
         ${ok ? `<button class="btn" id="sy-confirmBtn" onclick="paySyncConfirm('${id}')">Confirm Sync</button>` : '<p class="ins-sub">No new rows to apply.</p>'}
@@ -515,7 +519,7 @@ async function paySyncConfirm(id) {
   if (btn) { btn.disabled = true; btn.textContent = 'Applying...' }
   const { s, built } = cached
   try {
-    const out = await payCommit(built, { pipe: s.pipeline_id, days: s.credit_days, chosen: s.user_ids || [] })
+    const out = await payCommit(built, { pipe: s.pipeline_id || null, days: s.credit_days, chosen: s.user_ids || [] })
     const msg = `${out.added} added, ${out.dup} duplicate, ${out.bad} invalid` + (out.split ? ' · ' + out.split : '')
     await db.from('pay_sync').update({ last_sync: new Date().toISOString(), last_result: msg, confirmed: true }).eq('id', id)
     delete paySyncPreviewCache[id]
@@ -530,34 +534,44 @@ async function paySyncConfirm(id) {
 }
 
 function payEnsureAutoTimer() {
-  if (paySyncTimer || !payIsAdmin()) return
+  if (paySyncTimer || typeof payIsAdmin !== 'function' || !payIsAdmin()) return
   paySyncTimer = setInterval(() => {
-    if (payLoaded && payIsAdmin()) paySyncAuto(true)
+    if (typeof payLoaded !== 'undefined' && payLoaded && payIsAdmin()) paySyncAuto(false)
   }, 5 * 60 * 1000)
 }
 
-async function paySyncAuto() {
+async function paySyncAuto(force) {
   payEnsureAutoTimer()
   if (!payIsAdmin() || paySyncRunning || typeof XLSX === 'undefined') return
-  const list = paySyncs.filter(s => s.auto && s.pipeline_id && payPipes.some(p => p.id === s.pipeline_id))
+  const list = paySyncs.filter(s => s.auto && (!s.pipeline_id || payPipes.some(p => p.id === s.pipeline_id)))
   if (!list.length) return
 
   paySyncRunning = true
   let totalAdded = 0
   try {
     for (const s of list) {
-      if (s.last_sync && (Date.now() - new Date(s.last_sync).getTime() < 4.5 * 60 * 1000)) continue
+      if (!force && s.last_sync && (Date.now() - new Date(s.last_sync).getTime() < 4.5 * 60 * 1000)) continue
+      const now = new Date().toISOString()
       try {
         const rows = await payReadGoogleSheet(s.url, s.sheet_name, s.sheet_range)
-        if (rows.length < 2) continue
+        if (rows.length < 2) {
+          const msg = 'Auto skipped: No data rows found'
+          s.last_sync = now; s.last_result = msg
+          await db.from('pay_sync').update({ last_sync: now, last_result: msg }).eq('id', s.id)
+          continue
+        }
         const head = rows[0].map((h, i) => String(h).trim() || ('Column ' + (i + 1)))
         const map = payAutoMap(head)
-        if (map.party < 0 || map.amount < 0) continue
+        if (map.party < 0 || map.amount < 0) {
+          const msg = 'Auto error: Party/Amount column not matched (' + head.join(', ') + ')'
+          s.last_sync = now; s.last_result = msg
+          await db.from('pay_sync').update({ last_sync: now, last_result: msg }).eq('id', s.id)
+          continue
+        }
         const out = await payCommit(payBuildRows(rows.slice(1), map), {
-          pipe: s.pipeline_id, days: s.credit_days, chosen: s.user_ids || []
+          pipe: s.pipeline_id || null, days: s.credit_days, chosen: s.user_ids || []
         })
         const msg = `Auto: ${out.added} added, ${out.dup} dup` + (out.split ? ' · ' + out.split : '')
-        const now = new Date().toISOString()
         s.last_sync = now
         s.last_result = msg
         await db.from('pay_sync').update({ last_sync: now, last_result: msg, confirmed: true }).eq('id', s.id)
@@ -567,14 +581,26 @@ async function paySyncAuto() {
           if (freshRows) payRows = freshRows
         }
       } catch (err) {
-        await db.from('pay_sync').update({ last_sync: new Date().toISOString(), last_result: 'Auto error: ' + err.message }).eq('id', s.id)
+        const msg = 'Auto error: ' + err.message
+        s.last_sync = now; s.last_result = msg
+        await db.from('pay_sync').update({ last_sync: now, last_result: msg }).eq('id', s.id)
       }
     }
     if (totalAdded > 0) {
       show(`⏱️ Auto-sync: ${totalAdded} new bill${totalAdded === 1 ? '' : 's'} added`, false)
       await payInit()
+    } else {
+      const sEl = document.getElementById('pay-v-settings')
+      if (sEl && sEl.offsetParent !== null) payRenderSettings()
     }
   } finally {
     paySyncRunning = false
   }
 }
+
+// Auto-start 5-min timer safely after load
+setTimeout(() => {
+  if (typeof payLoaded !== 'undefined' && payLoaded && typeof payIsAdmin === 'function' && payIsAdmin()) {
+    paySyncAuto(false)
+  }
+}, 4000)
